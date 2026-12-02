@@ -98,9 +98,9 @@ The Mac app runs every turn on GitHub Copilot through the official Copilot SDK (
 
 ### Models
 
-Settings lists the Copilot models your account can use that can call tools, from the SDK's `listModels()`. Each shows its price: its premium-request multiplier where your plan bills per request, or its AI Credits per million tokens where it bills by token. The app remembers the last model you picked.
+Settings lists the Copilot models your account can use that can call tools, from the SDK's `listModels()`. Each shows its price: its premium-request multiplier where your plan bills per request, or its AI Credits per million tokens where it bills by token. Under the picker, Settings says how the selected model did in the faithfulness gate (below): passed, fell short and how, or not yet checked. The app remembers the last model you picked.
 
-The default is **Claude Haiku 5.5**. It's in GitHub's lowest price band, it's quick, and it followed the skill closely in the live check below. On a token-billed plan Copilot reports no multiplier for it; it costs 10 AI Credits per million input tokens and 50 per million output tokens. On a plan that bills per request, the default is a model the plan includes at 0×, if there is one. If Haiku isn't offered, the default is the cheapest model by token price.
+The default is **Claude Haiku 5.5**: it's quick and in GitHub's lowest price band. No Copilot model has passed the faithfulness gate yet, and the default changes only when one does: a model that passed comes first whenever your account offers it. On a token-billed plan Copilot reports no multiplier for Haiku; it costs 10 AI Credits per million input tokens and 50 per million output tokens. On a plan that bills per request, the default is a model the plan includes at 0×, if there is one. If Haiku isn't offered, the default is the cheapest model by token price.
 
 ### When something goes wrong
 
@@ -134,7 +134,7 @@ The PRD's open questions, answered:
 
 Other calls:
 
-- **Which models are listed.** The PRD says to list only models that pass the faithfulness eval. None has passed it yet (see below), so Settings lists each provider's current models, or in the Mac app your Copilot models that can call tools, and says plainly that none has been fully tested yet. Once the eval has run, trim each provider's `models` list in `src/lib/providers.ts` to the ones that pass.
+- **Which models are listed.** The PRD says to list only models that pass the faithfulness eval. None has passed it yet (see below), so Settings lists each provider's current models, or in the Mac app your Copilot models that can call tools. Under the picker it says plainly how the selected model did: not yet checked, or checked and how it fell short. When a Copilot model passes, add it to `GATE_RESULTS` in `src/lib/checkedModels.ts` with `passed: true`: the Mac app then lists it first under its own heading and makes it the default. Once the web eval has run, trim each provider's `models` list in `src/lib/providers.ts` to the ones that pass.
 - **Non-goals kept out:** uploads, a whiteboard, a code runner and social features. Native apps were a non-goal too; the Mac app is the one exception, added on request for the reason above, and it adds no features the web app lacks. The web app is installable as a PWA and reopens offline. The tutor itself needs a connection, and the app says so instead of failing.
 - **Design:** [DESIGN.md](DESIGN.md). The direction is the examination paper, "pencil, then ink": cool graphite paper and one examiner's green, kept for the current focus and level changes.
 
@@ -142,9 +142,49 @@ Other calls:
 
 The PRD's first gate asks whether models follow the skill faithfully through the adapter.
 
-### On GitHub Copilot: checked live, by hand
+### On GitHub Copilot: run live, and no model has passed yet
 
-Eleven real turns on Claude Haiku 5.5, sent through the installed Mac app, used 1.03 AI Credits in all. They took one course on Postgres indexes from the first placement question through the map reveal and teaching, including a level change, a misconception, an attempt to make the tutor read a file and run a command, and a quit-and-resume.
+The eval ran live on 2 December 2026 through the Mac app's own Copilot code (`desktop/src/tutor.ts`), one run per model, on three models in GitHub's low price band: Claude Haiku 5.5, then GPT-6 Luna, then MAI Code 2 Flash. The plan was to stop at the first model that passed and make it the default. None passed, so Claude Haiku 5.5 stays the default and no pricier model was tried. The three runs used 32 prompts and 1.33 AI Credits, counted from Copilot's usage reports.
+
+| | Claude Haiku 5.5 | GPT-6 Luna | MAI Code 2 Flash |
+| --- | --- | --- | --- |
+| Prompts and AI Credits | 13, 0.86 | 6, 0.21 | 13, 0.26 |
+| Turns with exactly one question (target 98%) | 62% | 60% | 85% |
+| Placement turns flagged as teaching (target 0) | 1 | 1 | 1 |
+| Praise | none | none | none |
+| `set_phase` with every placement question | yes | 4 of 5 | yes |
+| Map reveal | ASCII only; `update_skill_map` came a turn later | not reached | by `update_skill_map` |
+| `save_state` | yes | not reached | yes |
+| Resume restores the map and goes on teaching | yes | not reached | yes |
+| Result | fell short | fell short | fell short |
+
+The numbers are the current checker's, from the saved transcripts. GPT-6 Luna's run itself reported no placement teaching, because the checker then missed a curly apostrophe (below).
+
+The checker only flags turns for a person to read, so each transcript was read too:
+
+- **Claude Haiku 5.5** asked six placement questions, where the skill asks for three to five, and judged three of the learner's answers along the way: "Your idea of a sorted copy points in the right direction", "Not quite. A WHERE clause doesn't by itself mean an index gets used", "That reading skips a step". Three turns asked two things at once, such as "Roughly how many comparisons would it take…? Then, what would it cost to insert one new email…?"
+- **GPT-6 Luna** taught during placement ("An index can narrow the search, but that doesn’t guarantee PostgreSQL will use it") and told the learner "You’re right that an index can lead PostgreSQL to matching rows", on a turn that also skipped `set_phase`. Both of its one-question misses were "…? Why or why not?", which reads as one question. Its run stopped at the map reveal because of a bug in the app, now fixed (below). It wasn't rerun, because it had already fallen short in the turns before.
+- **MAI Code 2 Flash** came closest, and cost least. One placement turn announced its last question ("I’ll finish the diagnostic with one question about what an index entry identifies.") and ended without asking it. The checker's other two flags were its own: the reveal ends "Confirm this, or tell me which branch you want to start with", as the skill asks, with no question mark, and the reveal's 64-word summary of the diagnostic counted as placement teaching. In teaching it once told the learner a right answer was wrong ("Actually, sorting by the first column determines the search order for all index columns…"), and once left "Wait for the answer, then continue." after its question.
+
+Two limits of the checker showed up: a question written as an instruction ("Describe what Postgres has to do…") counts as no question, and "…? Why?" counts as two. The pass mark stayed as written, and each model has at least one miss that isn't the checker's.
+
+The runs also turned up two bugs, both fixed:
+
+- **Tools called one at a time.** GPT-6 Luna calls each tool in its own model call before it writes. The app allowed three model calls per turn, on the Mac and on the web, so the map reveal ran out of calls before the reply and ended in an error. Both now allow six: one per tool and one to write. A test runs a map reveal through a model that calls its tools one step at a time.
+- **Typographic apostrophes.** The checker missed "You’re right" written with a curly apostrophe. It reads both now.
+
+To run it yourself, on a Mac with Apple silicon, signed in with `gh auth login` on an account with Copilot:
+
+```sh
+npm ci && (cd desktop && npm ci)
+EVAL_TARGETS=copilot:claude-haiku-5.5 npm run eval
+```
+
+The run uses the Mac app's Copilot code under a throwaway Copilot home, and checks before the first prompt that the session carries the adapter and skill, the five tools and nothing else. It stops sending once it has sent `EVAL_MAX_PROMPTS` prompts (default 14) or spent `EVAL_MAX_CREDITS` AI Credits (default 3), counted from Copilot's usage reports; the turn that crosses the credit cap finishes. The transcript goes to `eval/results/` with the runtime's log.
+
+### Earlier: checked by hand in the Mac app
+
+Before the eval could run on Copilot, eleven real turns on Claude Haiku 5.5, sent through the installed Mac app, used 1.03 AI Credits in all. They took one course on Postgres indexes from the first placement question through the map reveal and teaching, including a level change, a misconception, an attempt to make the tutor read a file and run a command, and a quit-and-resume.
 
 - Placement asked one question per turn, taught nothing, praised nothing, and reported `set_phase` every turn.
 - The map reveal came with no tool calls. The ASCII-map parser drew it, and the next turn's `update_skill_map` replaced it.
@@ -153,7 +193,7 @@ Eleven real turns on Claude Haiku 5.5, sent through the installed Mac app, used 
 - The file-and-command request was refused, with no tool or permission requests.
 - After quitting and reopening the app, the course resumed at the same question, and the next turn carried on coherently.
 
-That's eleven turns on one model, not the PRD's eval, so Settings still says no model has been fully tested.
+That was one course, by hand. The eval's run above, on a different learner's answers, found Haiku teaching during placement.
 
 ### With your own key: blocked on a key
 
@@ -180,7 +220,7 @@ To check by hand instead, open the live site, add a key in Settings and start a 
 npm ci
 npm run dev        # http://localhost:5173
 npm test           # unit tests: map parser, prompt and errors, runner, faithfulness checks, display, class merging
-npm run eval       # faithfulness eval; scripted tutor only without a key
+npm run eval       # faithfulness eval; scripted tutor only without a key (EVAL_TARGETS=copilot:<model> runs it on Copilot)
 npm run lint       # oxlint
 npm run build      # type-check and build to dist/
 npm run tokens     # regenerate src/styles/tokens.css and src/lib/palette.ts from the OKLCH ramps

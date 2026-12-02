@@ -1,4 +1,4 @@
-import { useId, useRef, useState } from "react"
+import { Fragment, useId, useRef, useState } from "react"
 import { Eye, EyeOff } from "lucide-react"
 
 import { Page } from "@/components/app-shell"
@@ -17,10 +17,20 @@ import {
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Segmented, SegmentedItem } from "@/components/ui/segmented"
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
+import {
+  Select,
+  SelectContent,
+  SelectGroup,
+  SelectItem,
+  SelectLabel,
+  SelectSeparator,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select"
 import { Switch } from "@/components/ui/switch"
 import { SKILL_COMMIT, SKILL_URL } from "@/lib/adapter"
-import type { CopilotAllowance, CopilotModels } from "@/lib/bridge"
+import type { CopilotAllowance, CopilotModel, CopilotModels } from "@/lib/bridge"
+import { gateResult, passedOn, PREFERRED_MODEL } from "@/lib/checkedModels"
 import { credits, priceOf, refreshCopilot, resolveModel, shortPriceOf, useCopilot, type CopilotState } from "@/lib/copilot"
 import { deleteEverything, exportAll, importAll, saveSettings } from "@/lib/db"
 import { shortDate } from "@/lib/errors"
@@ -103,7 +113,7 @@ export default function SettingsRoute() {
               </SelectContent>
             </Select>
             <p id={`${id}-model-hint`} className="mt-2 text-label text-muted-foreground">
-              {UNTESTED} The README says how to run the test.
+              Not yet checked against the tutor’s method. The README says how to run the check.
             </p>
           </Row>
 
@@ -210,20 +220,44 @@ function ToolsSwitch() {
   )
 }
 
-const UNTESTED = "No model has been fully tested yet for how closely it follows the tutor’s method."
+// Gate dates are calendar days, so read them in UTC or they slip a day west of Greenwich.
+const GATE_DATE = new Intl.DateTimeFormat("en-US", { month: "long", day: "numeric", year: "numeric", timeZone: "UTC" })
 
-const PREFERRED_MODEL = "claude-haiku-5.5"
+/** How a model did in the faithfulness gate, in words. */
+function gateText(id: string): string {
+  const result = gateResult(id)
+  if (!result) return "Not yet checked against the tutor’s method."
+  const on = GATE_DATE.format(new Date(result.on))
+  return result.passed
+    ? `Passed the check against the tutor’s method on ${on}.`
+    : `Didn’t pass the check against the tutor’s method on ${on}: it ${result.missed ?? "fell short"}.`
+}
 
-/** Why the account's default model is the default; mirrors main's pickDefault. */
+/** Why the account's default model is the default; mirrors pickDefault in desktop/src/tutor.ts. */
 function defaultReason(list: CopilotModels, selected: string): string {
   const m = list.models.find((x) => x.id === list.defaultModel)
   const it = selected === list.defaultModel ? "It’s the default" : `The default is ${m?.name ?? list.defaultModel}`
-  if (list.billing === "per-prompt" && m?.multiplier === 0) return `${it}: your plan includes it, so turns don’t use premium requests.`
-  if (list.defaultModel === PREFERRED_MODEL) {
-    return `${it}: in GitHub’s lowest price band, quick, and steady at following the tutor’s long instructions.`
+  // A default that passed means pickDefault chose among the models that passed only.
+  const passed = passedOn(list.defaultModel) !== undefined
+  if (list.billing === "per-prompt" && m?.multiplier === 0) {
+    return `${it}: ${passed ? "it passed, and " : ""}your plan includes it, so turns don’t use premium requests.`
   }
-  if (m?.tokenPrice) return `${it}, with the lowest token price on your plan.`
-  return `${it}.`
+  if (list.defaultModel === PREFERRED_MODEL) return `${it}: ${passed ? "it passed, it’s " : ""}quick, and in GitHub’s lowest price band.`
+  if (m?.tokenPrice) return `${it}: ${passed ? "the cheapest of the models that passed" : "the lowest token price on your plan"}.`
+  return passed ? `${it}: it passed.` : `${it}.`
+}
+
+/** One model in the picker, with its price on the right. */
+function modelItem(m: CopilotModel, billing: CopilotModels["billing"]) {
+  const short = shortPriceOf(m, billing)
+  return (
+    <SelectItem key={m.id} value={m.id} label={m.name}>
+      <span className="flex items-baseline justify-between gap-4">
+        <span className="truncate">{m.name}</span>
+        {short && <span className="shrink-0 text-label text-muted-foreground">{short}</span>}
+      </span>
+    </SelectItem>
+  )
 }
 
 /** Why there's no model to pick, in the same terms as the notice above it. */
@@ -266,6 +300,11 @@ function CopilotSettings({ sectionId }: { sectionId: string }) {
   const promo = selected?.promo
     ? `${selected.promo.discountPercent}% off${shortDate(selected.promo.endsAt) ? ` until ${shortDate(selected.promo.endsAt)}` : ""}.`
     : ""
+  // With no model passed, one plain list; the hint below says how the selected one did.
+  const groups = [
+    { label: "Passed the method check", models: models.filter((m) => passedOn(m.id)) },
+    { label: "Other models", models: models.filter((m) => !passedOn(m.id)) },
+  ].filter((g) => g.models.length)
 
   const check = async () => {
     setAnnounce("")
@@ -324,22 +363,22 @@ function CopilotSettings({ sectionId }: { sectionId: string }) {
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
-                {models.map((m) => {
-                  const short = shortPriceOf(m, list.billing)
-                  return (
-                    <SelectItem key={m.id} value={m.id} label={m.name}>
-                      <span className="flex items-baseline justify-between gap-4">
-                        <span className="truncate">{m.name}</span>
-                        {short && <span className="shrink-0 text-label text-muted-foreground">{short}</span>}
-                      </span>
-                    </SelectItem>
-                  )
-                })}
+                {groups.length > 1
+                  ? groups.map((g, i) => (
+                      <Fragment key={g.label}>
+                        {i > 0 && <SelectSeparator />}
+                        <SelectGroup>
+                          <SelectLabel>{g.label}</SelectLabel>
+                          {g.models.map((m) => modelItem(m, list.billing))}
+                        </SelectGroup>
+                      </Fragment>
+                    ))
+                  : models.map((m) => modelItem(m, list.billing))}
               </SelectContent>
             </Select>
             <p id={`${id}-model-hint`} className="mt-2 text-label text-muted-foreground">
               {price && <>{price}. {promo} </>}
-              {defaultReason(list, value)} {UNTESTED}
+              {gateText(value)} {defaultReason(list, value)}
             </p>
           </>
         ) : (
