@@ -212,27 +212,56 @@ function tokenClass(t: CodeToken): string | undefined {
   ) || undefined
 }
 
-/** A pre that scrolls sideways joins the tab order, so keyboard users can scroll it. */
+interface Edges {
+  overflows: boolean
+  /** Content hidden past the left or right edge at the current scroll position. */
+  left: boolean
+  right: boolean
+}
+
+/**
+ * Tracks a sideways-scrolling pre, so the block can say it scrolls, fade the
+ * edge that hides content, and join the tab order for keyboard scrolling.
+ */
 function useOverflowX<T extends HTMLElement>(content: unknown) {
   const ref = useRef<T>(null)
-  const [overflows, setOverflows] = useState(false)
+  const [edges, setEdges] = useState<Edges>({ overflows: false, left: false, right: false })
   useLayoutEffect(() => {
     const el = ref.current
     if (!el) return
-    const check = () => setOverflows(el.scrollWidth > el.clientWidth + 1)
+    let live = true
+    const check = () => {
+      if (!live) return
+      const max = el.scrollWidth - el.clientWidth
+      const overflows = max > 1
+      const left = overflows && el.scrollLeft > 1
+      const right = overflows && el.scrollLeft < max - 1
+      setEdges((p) => (p.overflows === overflows && p.left === left && p.right === right ? p : { overflows, left, right }))
+    }
     check()
     const ro = new ResizeObserver(check)
     ro.observe(el)
-    return () => ro.disconnect()
+    el.addEventListener("scroll", check, { passive: true })
+    // The mono face can arrive after first layout and change the line widths.
+    void document.fonts?.ready.then(check)
+    return () => {
+      live = false
+      ro.disconnect()
+      el.removeEventListener("scroll", check)
+    }
   }, [content])
-  return { ref, overflows }
+  return { ref, ...edges }
 }
 
 export function CodeBlock({ code, lang }: { code: string; lang?: string }) {
   const [tokens, setTokens] = useState<CodeToken[][]>()
   const [copied, setCopied] = useState(false)
-  const { ref, overflows } = useOverflowX<HTMLPreElement>(tokens ?? code)
+  const { ref, overflows, left, right } = useOverflowX<HTMLPreElement>(tokens ?? code)
   const label = langLabel(lang)
+  // SQL ignores line breaks, so long lines wrap with a hanging indent instead
+  // of hiding past the edge. Other code (plans, Python, diagrams) keeps its
+  // lines and scrolls, because its layout carries meaning.
+  const wrap = resolveLang(lang) === "sql"
 
   useEffect(() => {
     let alive = true
@@ -251,15 +280,26 @@ export function CodeBlock({ code, lang }: { code: string; lang?: string }) {
     return () => clearTimeout(t)
   }, [copied])
 
+  const spans = (line: CodeToken[]) =>
+    line.map((t, j) => (
+      <span key={j} style={{ color: t.color }} className={tokenClass(t)}>
+        {t.content}
+      </span>
+    ))
+
   let body: ReactNode = code
-  if (tokens) {
+  if (wrap) {
+    // One block per line, so a wrapped line can hang its continuation.
+    const lines = tokens ?? code.split("\n").map((l) => [{ content: l }] as CodeToken[])
+    body = lines.map((line, i) => (
+      <span key={i} className="code-line">
+        {spans(line)}
+      </span>
+    ))
+  } else if (tokens) {
     body = tokens.map((line, i) => (
       <Fragment key={i}>
-        {line.map((t, j) => (
-          <span key={j} style={{ color: t.color }} className={tokenClass(t)}>
-            {t.content}
-          </span>
-        ))}
+        {spans(line)}
         {i < tokens.length - 1 ? "\n" : null}
       </Fragment>
     ))
@@ -267,8 +307,13 @@ export function CodeBlock({ code, lang }: { code: string; lang?: string }) {
 
   return (
     <div className="code-block" data-slot="code-block">
-      <div className="flex h-9 items-center justify-between gap-2 border-b border-rule pr-1 pl-4 font-sans text-label text-muted-foreground">
-        <span>{label ?? "Code"}</span>
+      <div className="flex h-9 items-center gap-2 border-b border-rule pr-1 pl-4 font-sans text-label text-muted-foreground">
+        <span className="min-w-0 flex-1 truncate">{label ?? "Code"}</span>
+        {overflows && (
+          <span aria-hidden data-slot="code-scroll-hint" className="shrink-0">
+            Scrolls sideways
+          </span>
+        )}
         <button
           type="button"
           onClick={() => {
@@ -281,15 +326,18 @@ export function CodeBlock({ code, lang }: { code: string; lang?: string }) {
           <span aria-hidden>{copied ? "Copied" : "Copy"}</span>
         </button>
       </div>
-      <pre
-        ref={ref}
-        tabIndex={overflows ? 0 : undefined}
-        role={overflows ? "group" : undefined}
-        aria-label={overflows ? `${label ?? "Code"}, scrolls sideways` : undefined}
-        className="focus-ring"
-      >
-        <code>{body}</code>
-      </pre>
+      <div className="code-scroll" data-more-left={left || undefined} data-more-right={right || undefined}>
+        <pre
+          ref={ref}
+          tabIndex={overflows ? 0 : undefined}
+          role={overflows ? "group" : undefined}
+          aria-label={overflows ? `${label ?? "Code"}, scrolls sideways` : undefined}
+          data-wrap={wrap || undefined}
+          className="focus-ring"
+        >
+          <code>{body}</code>
+        </pre>
+      </div>
     </div>
   )
 }

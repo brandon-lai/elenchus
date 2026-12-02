@@ -35,9 +35,20 @@ export function currentScheme(): Scheme {
 export function applyTheme() {
   const scheme = resolve(getThemePref())
   const root = document.documentElement
-  if (root.dataset.theme !== scheme) root.dataset.theme = scheme
+  if (root.dataset.theme !== scheme) withoutTransitions(() => (root.dataset.theme = scheme))
   document.querySelector('meta[name="theme-color"]')?.setAttribute("content", palette[scheme].background)
   for (const l of listeners) l()
+}
+
+/** Swaps every colour at once: with transitions running, each control would fade on its own clock. */
+function withoutTransitions(change: () => void) {
+  const pause = document.createElement("style")
+  pause.textContent = "*,*::before,*::after{transition:none!important}"
+  document.head.appendChild(pause)
+  change()
+  // Read a style so the new colours apply while transitions are still off.
+  void getComputedStyle(document.documentElement).color
+  requestAnimationFrame(() => pause.remove())
 }
 
 export function setThemePref(pref: ThemePref) {

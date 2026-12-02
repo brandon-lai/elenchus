@@ -20,6 +20,7 @@ import { DEFAULT_SETTINGS, providerName } from "@/lib/providers"
 import { sendTurn } from "@/lib/runner"
 import { DEMO_MODEL, DEMO_TOPIC } from "@/lib/scripted"
 import type { Target } from "@/lib/types"
+import { cn } from "@/lib/utils"
 
 const STARTERS = [
   "How Postgres uses indexes",
@@ -55,7 +56,10 @@ export default function StartRoute() {
   const [topic, setTopic] = useState("")
   const [target, setTarget] = useState<Target>(4)
   const [emptyTried, setEmptyTried] = useState(false)
-  const [keyTried, setKeyTried] = useState(false)
+  // Each Start pressed without a key: the topic it was for, and a count that
+  // replays the notice's fade so a repeat press still visibly answers.
+  const [keyTried, setKeyTried] = useState<{ topic: string; n: number }>()
+  const keyLinkRef = useRef<HTMLAnchorElement>(null)
   const [block, setBlock] = useState("")
   const [busy, setBusy] = useState(false)
   const inputRef = useRef<HTMLInputElement>(null)
@@ -89,6 +93,12 @@ export default function StartRoute() {
   const anyKey = Object.values(keys).some(Boolean)
   const recent = (courses ?? []).slice(0, 3)
 
+  // Start without a key hands focus to the way out; the link's description
+  // reads the notice, so a screen reader hears what was blocked and why.
+  useEffect(() => {
+    if (keyTried) keyLinkRef.current?.focus()
+  }, [keyTried])
+
   const begin = async (e: React.FormEvent) => {
     e.preventDefault()
     const t = topic.trim()
@@ -98,7 +108,7 @@ export default function StartRoute() {
       return
     }
     if (!hasKey) {
-      setKeyTried(true)
+      setKeyTried((k) => ({ topic: t.length > 80 ? `${t.slice(0, 79)}…` : t, n: (k?.n ?? 0) + 1 }))
       return
     }
     setBusy(true)
@@ -176,14 +186,23 @@ export default function StartRoute() {
       </form>
 
       {settings && !hasKey && (
-        <Alert key={keyTried ? "tried" : "idle"} role={keyTried ? "alert" : undefined} className="mt-8">
-          <AlertDescription>
-            {anyKey
-              ? `Elenchus is set to ${providerName(s.provider)}, and there’s no ${providerName(s.provider)} key in this browser. Add one, or switch providers in Settings.`
-              : "Elenchus runs on your own API key from Anthropic, OpenAI or Google. The key stays in this browser and goes only to the provider."}
+        <Alert key={keyTried?.n ?? 0} className={cn("mt-8", keyTried && "note-in")}>
+          <AlertDescription id={`${id}-key`}>
+            {keyTried
+              ? anyKey
+                ? `To start “${keyTried.topic}”, Elenchus needs a ${providerName(s.provider)} key in this browser. Add one, or switch providers in Settings.`
+                : `To start “${keyTried.topic}”, add your own API key from Anthropic, OpenAI or Google. The key stays in this browser and goes only to the provider.`
+              : anyKey
+                ? `Elenchus is set to ${providerName(s.provider)}, and there’s no ${providerName(s.provider)} key in this browser. Add one, or switch providers in Settings.`
+                : "Elenchus runs on your own API key from Anthropic, OpenAI or Google. The key stays in this browser and goes only to the provider."}
           </AlertDescription>
           <AlertActions>
-            <Link to="/settings" className={buttonVariants({ size: "sm" })}>
+            <Link
+              ref={keyLinkRef}
+              to="/settings"
+              aria-describedby={keyTried ? `${id}-key` : undefined}
+              className={buttonVariants({ size: "sm", variant: "outline" })}
+            >
               Add a key
             </Link>
             <Button size="sm" variant="outline" onClick={() => void startDemo(navigate)}>

@@ -1,6 +1,7 @@
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest"
 
 import { createCourse, db, saveSettings, turnsOf } from "./db"
+import { layoutTutorText } from "./display"
 import { DEMO_TOPIC, FAULT_KEY } from "./scripted"
 import { applyEvents, retryTurn, sendTurn, configureRunner, turnError, isRunning, stopTurn } from "./runner"
 import type { Course, Turn } from "./types"
@@ -96,6 +97,19 @@ describe("runner with the scripted tutor", () => {
     expect(turns.filter((t) => t.interrupted)).toHaveLength(0)
     expect(turns.map((t) => t.role)).toEqual(["user", "assistant", "user", "assistant"])
     expect((await course(c.id)).progress).toEqual({ n: 2, of: 4 })
+  })
+
+  it("breaks a reply off in its prose, not inside the map drawn above it", async () => {
+    const c = await demoCourse()
+    await sendTurn(c.id, "start", "start")
+    await answer(c.id, 8)
+    // The next reply is one paragraph with the map drawn first.
+    sessionStorage.setItem(FAULT_KEY, "mid-turn")
+    expect((await sendTurn(c.id, "my answer", "answer")).ok).toBe(false)
+    const broken = (await turnsOf(c.id)).at(-1)!
+    expect(broken.interrupted).toBe(true)
+    const { preamble, question } = layoutTutorText(broken.text)
+    expect([...preamble, ...question].filter((b) => b.type !== "map").map((b) => b.text).join(" ")).toMatch(/^The index stores/)
   })
 
   it("reports a rate limit with the provider's wait", async () => {

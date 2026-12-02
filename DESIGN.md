@@ -239,7 +239,8 @@ value.
   light mode and one step lighter in dark mode, never a different hue.
 - **Pencil lead (`primary`, #1b1e21 / #e7ebee).** Body text, and the fill of
   the one primary button per screen. Buttons are ink-black, never the
-  accent.
+  accent. On the start screen that button is Start; "Add a key" beside the
+  no-key notice is outlined.
 - **Muted graphite (`on-surface-muted`, #5a6168 / #9ea5ad).** Labels, earlier
   turns, the command row at rest.
 - **Examiner's green (`mark`, #165e3c / #88c8a3).** Only two jobs: the current
@@ -283,8 +284,12 @@ Input borders (`input`) clear 3:1 against the page in both schemes.
   question, the composer, the command row.
 - An 8 px grid with a 4 px half step for icon gaps and segment gutters. 48 px
   above the current question whenever earlier turns sit above it.
-- The skill-map drawer opens from the right at 768 px and wider (26 rem), and
-  as a bottom sheet below that, capped at 85 % of the viewport height.
+- The skill-map drawer opens from the right at 640 px and wider (26 rem), and
+  as a bottom sheet below that, capped at 85 % of the viewport height. The
+  break sits at 640 rather than 768 so a phone held sideways gets the side
+  drawer instead of a sheet squeezed into a short screen.
+- On touch, the course header sits 4 px lower, so the 44 px menu button's
+  focus ring isn't cut off by the top of the viewport.
 - At 390 px the shortcut hints in the command row hide; the commands keep
   their labels.
 
@@ -322,7 +327,20 @@ keeps the same corners.
   remains. "Just tell me" asks for confirmation inline, not in a modal, and
   locks after one use per question with the reason shown.
 - **Composer**: a textarea labelled "Your answer" (a visually hidden label plus
-  the same placeholder). ⌘Enter sends.
+  the same placeholder). ⌘Enter sends. Send and Stop sit at the right edge
+  whether or not the shortcut hint shows.
+- **Fields** focus with the 2 px pencil outline alone. The border keeps its
+  rest colour, so the ring is never doubled.
+- **Code blocks**: SQL wraps, each line with a 2-character hanging indent, so
+  a query reads whole in a 390 px column. Other code (query plans, output)
+  keeps its columns and scrolls sideways. When it does, the block's header
+  says "Scrolls sideways" and the hidden edge fades into the block.
+- **Library rows**: progress toward the target is a thin bar in pencil at
+  every value, including 100 %. The level ramp and the accent stay on the
+  map, where they mean a level.
+- **Start without a key**: the notice names the topic it blocked and focus
+  moves to "Add a key", whose description reads the notice. Pressing Start
+  again replays the notice's fade, so a repeat press still visibly answers.
 - **Errors**: inline where the failed reply would be. Retry is always there;
   key problems lead with "Open Settings"; a failed answer offers "Edit
   answer" and a failed command "Never mind". Never a toast or a pop-up.
@@ -373,6 +391,9 @@ of a 4 px blur. It runs longer than the PRD's 150 to 250 ms because the PRD's
 range covers level changes and the drawer, and the reveal happens once per
 course.
 
+Switching the theme pauses every transition for one frame, so all colours
+change at once instead of each control fading on its own clock.
+
 **Reduced motion.** Movement, scale and blur turn off. Opacity cross-fades
 stay at the same durations, so nothing pops or vanishes. This is a deliberate
 reading of the PRD's "off when the OS asks for reduced motion": a fade moves
@@ -420,25 +441,35 @@ Measured on the final build, 2 December 2026.
   20 (no Hallmark stamp), which is hallmark bookkeeping, not a defect. Gate 62
   doesn't fire. The map reveal hides a row only in its `from` keyframe, and
   the popups' hidden states sit on Base UI's `[data-starting-style]` and
-  `[data-ending-style]`, which exist only while a popup animates. Seven F1
-  warnings (straight quotes in copy) were fixed.
+  `[data-ending-style]`, which exist only while a popup animates. The code
+  blocks' edge fades rest at opacity 0, but they are decorative
+  pseudo-elements that hold no content. Seven F1 warnings (straight quotes in
+  copy) were fixed.
 - Motion scan (`transitions-agent` 0.11.2): 76/100. The three remaining
   "major" findings are false positives. The drawer backdrop, the course menu
   and the drawer get their transitions from `components/ui` (`overlayClass`,
   `popClass`, the sheet), which the scanner does not follow. Its "info"
   suggestions (sliding tabs, toggle recipes) would add motion the PRD did not
   ask for.
-- Contrast (`contrast.mjs`'s measure, run in every captured state): 25 states
+- Contrast (`contrast.mjs`'s measure, run in every captured state): 27 states
   × 1440, 768 and 390 × light and dark, 0 failures, 0 unmeasured. The lowest
   pairs are both the "Mastery 5/5" level chip on the start page: light
   5.23:1 (`#5a6168` on `#e7ebee`), dark 6.31:1 (`#9ea6ad` on `#212428`).
 - Keyboard: a real Tab walk through a teaching turn gives every stop a name
   and a visible ring, and reaches the map strip, the four commands and the
   answer field. Escape closes the drawer, menus and dialogs.
-- The capture harness passes 62 of 62 checks, with 0 layout spills and 0
+- The capture harness passes 73 of 73 checks, with 0 layout spills and 0
   console errors. Those checks cover every command-table shortcut, "Just tell
   me" locking after one use per question, and the command row hidden during
-  placement and the final assessment.
+  placement and the final assessment. Since the design review they also
+  cover:
+  - SQL wrapping at 390 and 1440
+  - a wide plan block saying it scrolls, with its fade following the scroll
+  - a broken-off reply keeping the words that arrived
+  - the menu button's focus ring staying on screen while the bar is pinned at
+    390 on touch
+  - start, library, settings and a course reflowing at 320 px with nothing
+    pushed sideways
 - The production bundle, served with `vercel.json`'s headers, passes a
   DOM-only smoke test (16/16) with no CSP violations. That needed
   `z.config({ jitless: true })`: without it, Zod's `new Function` probe is

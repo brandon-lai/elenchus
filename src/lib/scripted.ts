@@ -283,6 +283,16 @@ SELECT * FROM orders WHERE created_at > now() - interval '1 day';
 
 For the last query Postgres would have to read the whole index. Postgres 18's skip scan narrows that gap only when \`customer_id\` has few distinct values, which is rarely true of customers.
 
+\`EXPLAIN\` shows the difference. The first query's conditions both land in \`Index Cond\`; the last query gets a sequential scan instead:
+
+\`\`\`text
+Index Scan using orders_customer_created on orders  (cost=0.43..8.46 rows=3 width=64)
+  Index Cond: ((customer_id = 7) AND (created_at > (now() - '30 days'::interval)))
+
+Seq Scan on orders  (cost=0.00..25483.00 rows=4112 width=64)
+  Filter: (created_at > (now() - '1 day'::interval))
+\`\`\`
+
 Same idea from another angle: an index on \`(country, city)\` exists. Which of \`WHERE city = 'Lyon'\` and \`WHERE country = 'FR' AND city = 'Lyon'\` can use it to go straight to its rows?`,
   events: [],
 }
@@ -393,6 +403,34 @@ function chunks(text: string): string[] {
   return text.match(/\S+\s*|\s+/g) ?? []
 }
 
+/**
+ * Where a mid-turn fault breaks the stream: 40% into the text after the last
+ * drawn map, so the broken reply leaves words to read, as a live model's
+ * usually would. In the demo only maps use a bare ``` fence.
+ */
+function faultCut(parts: string[], text: string): number {
+  let from = 0
+  let pos = 0
+  let fence: string | undefined
+  for (const line of text.split("\n")) {
+    if (line.startsWith("```")) {
+      if (fence === undefined) fence = line.slice(3).trim()
+      else {
+        if (!fence) from = pos + line.length
+        fence = undefined
+      }
+    }
+    pos += line.length + 1
+  }
+  const at = from + Math.floor((text.length - from) * 0.4)
+  let n = 0
+  for (let i = 0; i < parts.length; i++) {
+    n += parts[i].length
+    if (n > at) return Math.min(i + 1, parts.length - 1)
+  }
+  return Math.max(0, parts.length - 1)
+}
+
 export interface ScriptedOptions {
   fault?: Fault
   /** Milliseconds per chunk. 0 streams instantly (tests). */
@@ -444,7 +482,7 @@ export function createScriptedModel(reply: Step, opts: ScriptedOptions = {}): La
       // back, the SDK may ask again, and a second step must be empty.
       const firstStep = !options.prompt.some((m) => m.role === "tool")
       const parts = chunks(firstStep ? reply.text : "")
-      const cut = opts.fault === "mid-turn" ? Math.max(8, Math.floor(parts.length * 0.4)) : parts.length
+      const cut = opts.fault === "mid-turn" ? faultCut(parts, firstStep ? reply.text : "") : parts.length
       const signal = options.abortSignal
       const stream = new ReadableStream<LanguageModelV4StreamPart>({
         async start(controller) {

@@ -5,15 +5,12 @@ import { courseProgress, percent, PHASE_LABEL, relativeTime } from "@/lib/format
 import type { Course } from "@/lib/types"
 import { cn } from "@/lib/utils"
 
-/** Progress toward the target: pencil until it's reached, then ink. */
+/** Progress toward the target, in pencil. The accent stays for focus and level changes. */
 export function ProgressBar({ value, className }: { value: number; className?: string }) {
   const v = Math.max(0, Math.min(1, value))
   return (
     <span aria-hidden className={cn("relative block h-1 overflow-hidden rounded-[1px] bg-level-track", className)}>
-      <span
-        className={cn("absolute inset-0 origin-left", v >= 1 ? "bg-level-ink" : "bg-level-pencil")}
-        style={{ scale: `${v} 1` }}
-      />
+      <span className="absolute inset-0 origin-left bg-level-pencil" style={{ scale: `${v} 1` }} />
     </span>
   )
 }

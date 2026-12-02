@@ -220,7 +220,11 @@ function CourseView({ course, turns }: { course: Course; turns: Turn[] }) {
   return (
     <div ref={rootRef} className="relative">
       <div ref={barRef} className="sticky top-0 z-20 border-b border-rule bg-background">
-        <div className="mx-auto w-full max-w-column px-6">
+        {/* On touch the menu button is a full 44 px, as tall as its row. The
+            4 px above it keep its focus ring inside the viewport once the bar
+            pins to the top. Padding, not a margin on the row, which would
+            collapse through to outside the sticky bar. */}
+        <div className="mx-auto w-full max-w-column px-6 pointer-coarse:pt-1">
           <div className="flex h-11 items-center gap-3">
             <h1 className="min-w-0 flex-1 truncate text-sm font-medium text-foreground-2">{course.topic}</h1>
             {scripted && (
@@ -336,7 +340,7 @@ function CourseView({ course, turns }: { course: Course; turns: Turn[] }) {
                 ) : mode === "failed" ? (
                   <div className="flex flex-col gap-6">
                     {/* What arrived before the error, muted: it isn't the question to answer. */}
-                    {partial && <HistoryTutor text={partial.text} />}
+                    {partial && <HistoryTutor text={partial.text} interrupted />}
                     <TurnErrorNotice
                       error={error}
                       onRetry={() => void retryTurn(course.id)}

@@ -73,11 +73,16 @@ export function Composer({ draft, setDraft, canSend, running, onSend, onStop, no
           )}
         </p>
         {running ? (
-          <Button type="button" variant="outline" onClick={onStop}>
+          <Button type="button" variant="outline" onClick={onStop} className="ms-auto">
             Stop
           </Button>
         ) : (
-          <Button type="submit" disabled={!canSend || empty} aria-keyshortcuts={MOD_LABEL === "⌘" ? "Meta+Enter" : "Control+Enter"}>
+          <Button
+            type="submit"
+            disabled={!canSend || empty}
+            aria-keyshortcuts={MOD_LABEL === "⌘" ? "Meta+Enter" : "Control+Enter"}
+            className="ms-auto"
+          >
             Send
           </Button>
         )}
