@@ -2,7 +2,7 @@
   "name": "elenchus-desktop",
   "productName": "Elenchus",
   "private": true,
-  "version": "0.2.0",
+  "version": "0.2.1",
   "description": "A Socratic tutor for macOS that runs on your GitHub Copilot plan.",
   "//": "The app leaves out the Copilot runtime's OneAuth library (libMicrosoftAuthClientCore). The runtime opens it only for Microsoft Entra sign-in, which Elenchus never uses, and its licence does not allow redistribution. See THIRD_PARTY_NOTICES.",
   "author": "Brandon Lai",

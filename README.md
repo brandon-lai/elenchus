@@ -12,7 +12,7 @@ Not affiliated with Jane Street or GitHub.
 
 ## Install the Mac app
 
-1. Download `Elenchus-0.2.0-arm64.dmg` from the [latest release](https://github.com/brandon-lai/elenchus/releases/latest). Open it and drag Elenchus into Applications. The `.zip` holds the same app.
+1. Download `Elenchus-0.2.1-arm64.dmg` from the [latest release](https://github.com/brandon-lai/elenchus/releases/latest). Open it and drag Elenchus into Applications. The `.zip` holds the same app.
 2. Open Elenchus. The first time, macOS blocks it, because the app isn't notarized by Apple ([why](#signing)). Close the warning, then go to **System Settings > Privacy & Security**, scroll down to Security, click **Open Anyway** next to the line about Elenchus, and confirm. You do this once. After that it opens from Launchpad, Spotlight or Applications like any other app.
 3. Sign in to GitHub with an account that has Copilot. Elenchus uses the GitHub CLI's sign-in, so if the app says you aren't signed in, run this in Terminal and then click **Check again**:
 
