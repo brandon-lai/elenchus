@@ -1,6 +1,6 @@
 import { Radio as RadioPrimitive } from "@base-ui/react/radio"
 import { RadioGroup as RadioGroupPrimitive } from "@base-ui/react/radio-group"
-import { cn } from "cn"
+import { cn } from "@/lib/utils"
 
 // A single-choice segmented control. Built on RadioGroup rather than a toggle
 // group so screen readers hear "radio, 1 of 2" and arrow keys move the choice.

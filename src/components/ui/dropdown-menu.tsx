@@ -1,6 +1,6 @@
 import * as React from "react"
 import { Menu as MenuPrimitive } from "@base-ui/react/menu"
-import { cn } from "cn"
+import { cn } from "@/lib/utils"
 
 // Popups grow from the trigger (--transform-origin), never from their centre.
 // Concentric radii: item 4px + popup padding 4px = popup 8px.

@@ -9,6 +9,8 @@ export default mergeConfig(
       environment: "node",
       include: ["src/**/*.test.ts"],
       setupFiles: ["src/test/setup.ts"],
+      // utils.test.ts reads the theme's token names from the stylesheet.
+      css: { include: [/index\.css/] },
     },
   }),
 )

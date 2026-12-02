@@ -1,4 +1,4 @@
-import { cn } from "cn"
+import { cn } from "@/lib/utils"
 
 // Empty states read like the blank page of an exam booklet: left-aligned,
 // a serif line saying what belongs here, and the one action that fills it.

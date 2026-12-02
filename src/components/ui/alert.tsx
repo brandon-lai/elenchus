@@ -1,6 +1,6 @@
 import * as React from "react"
 import { cva, type VariantProps } from "class-variance-authority"
-import { cn } from "cn"
+import { cn } from "@/lib/utils"
 
 // Inline notices. No role by default: callers add role="alert" only for an
 // error raised by the learner's own action, so nothing interrupts on load.
