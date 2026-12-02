@@ -44,9 +44,26 @@ describe("layoutTutorText", () => {
   it("has no question when the message asks nothing", () => {
     expect(layoutTutorText("Course complete.").question).toEqual([])
   })
+
+  it("starts the question at the tutor's Question: label, set-up included", () => {
+    const apart = layoutTutorText("Right.\n\n**Question:** Suppose the rows are packed.\n\nHow does the scan change?")
+    expect(apart.preamble.map((b) => b.text)).toEqual(["Right."])
+    expect(apart.question.map((b) => b.text)).toEqual(["**Question:** Suppose the rows are packed.", "How does the scan change?"])
+    const inline = layoutTutorText("Right. **Question 2 of 4:** Suppose the rows are packed. How does the scan change?")
+    expect(inline.preamble.map((b) => b.text)).toEqual(["Right."])
+    expect(inline.question.map((b) => b.text)).toEqual(["**Question 2 of 4:** Suppose the rows are packed. How does the scan change?"])
+    expect(layoutTutorText("Quick check: rows are packed. Which scan wins?").question.map((b) => b.text)).toEqual(["Which scan wins?"])
+  })
 })
 
 describe("streaming", () => {
+  it("opens the question at its label before the question mark arrives", () => {
+    const early = layoutTutorText("Right.\n\n**Question:** Suppose the rows are packed. How does the sc", true)
+    expect(early.question.map((b) => b.text)).toEqual(["**Question:** Suppose the rows are packed. "])
+    const later = layoutTutorText("Right.\n\n**Question:** Suppose the rows are packed. How does the scan change? ", true)
+    expect(later.question[0].key).toBe(early.question[0].key)
+  })
+
   it("shows only finished sentences of the paragraph being written", () => {
     const { preamble, question } = layoutTutorText("First sentence. Second sente", true)
     expect([...preamble, ...question].flatMap((b) => b.sentences ?? [])).toEqual(["First sentence. "])

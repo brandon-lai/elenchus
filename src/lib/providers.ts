@@ -1,8 +1,10 @@
 import type { LanguageModel } from "ai"
 
+import { copilotModelName } from "./copilot"
 import type { ProviderId, Settings, Usage } from "./types"
 
-export type LiveProvider = Exclude<ProviderId, "scripted">
+/** The providers the web app calls with the learner's own key. */
+export type LiveProvider = Exclude<ProviderId, "scripted" | "copilot">
 
 export interface ModelInfo {
   id: string
@@ -79,11 +81,14 @@ export const DEFAULT_SETTINGS: Settings = {
     openai: PROVIDERS.openai.defaultModel,
     google: PROVIDERS.google.defaultModel,
   },
+  copilotModel: "",
   tools: true,
 }
 
 export function providerName(id: ProviderId): string {
-  return id === "scripted" ? "Scripted demo" : PROVIDERS[id].name
+  if (id === "scripted") return "Scripted demo"
+  if (id === "copilot") return "GitHub Copilot"
+  return PROVIDERS[id].name
 }
 
 /** The name with its article: "an Anthropic", "an OpenAI", "a Google". */
@@ -94,7 +99,24 @@ export function aName(name: string, { capital = false } = {}): string {
 
 export function modelLabel(provider: ProviderId, model: string): string {
   if (provider === "scripted") return "Scripted demo"
+  if (provider === "copilot") return copilotModelName(model)
   return PROVIDERS[provider].models.find((m) => m.id === model)?.label ?? model
+}
+
+/**
+ * Usage is kept per model. Copilot's model ids overlap the providers' own
+ * (both have gemini-3.8-flash), and Copilot bills in AI Credits rather than at
+ * list price, so its rows get a prefix.
+ */
+export function usageKey(provider: ProviderId, model: string): string {
+  return provider === "copilot" ? `copilot:${model}` : model
+}
+
+export function parseUsageKey(key: string): { provider: ProviderId; model: string } {
+  if (key.startsWith("copilot:")) return { provider: "copilot", model: key.slice("copilot:".length) }
+  if (key === "scripted-demo") return { provider: "scripted", model: key }
+  const provider = LIVE_PROVIDERS.find((p) => PROVIDERS[p].models.some((m) => m.id === key)) ?? "anthropic"
+  return { provider, model: key }
 }
 
 export function findPrice(model: string): ModelInfo["price"] {

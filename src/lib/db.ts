@@ -1,5 +1,6 @@
 import Dexie, { type Table } from "dexie"
 
+import { readableNames } from "./mapParser"
 import { DEFAULT_SETTINGS, clearKeys } from "./providers"
 import type { Course, ProviderId, Settings, Target, Turn } from "./types"
 
@@ -20,6 +21,7 @@ class ElenchusDB extends Dexie {
       turns: "id, courseId, [courseId+index]",
       settings: "key",
     })
+    this.courses.hook("reading", readableNames)
   }
 }
 
@@ -120,7 +122,7 @@ export interface ImportResult {
   turns: number
 }
 
-/** Merge an export into this browser. A course with the same id is replaced along with its turns. */
+/** Merge an export into this browser or Mac app. A course with the same id is replaced along with its turns. */
 export async function importAll(text: string): Promise<ImportResult> {
   let json: unknown
   try {
@@ -156,7 +158,7 @@ export async function importAll(text: string): Promise<ImportResult> {
   return { courses: courses.length, turns: turns.length }
 }
 
-/** Remove everything Elenchus keeps in this browser: courses, settings and API keys. */
+/** Remove everything Elenchus keeps here: courses, settings and (on the web) API keys. */
 export async function deleteEverything(): Promise<void> {
   await db.transaction("rw", db.courses, db.turns, db.settings, async () => {
     await Promise.all([db.courses.clear(), db.turns.clear(), db.settings.clear()])

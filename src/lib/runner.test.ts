@@ -183,4 +183,72 @@ describe("applyEvents", () => {
     )
     expect(next.levelEvents).toEqual([{ subskillId: "a", name: "A", from: 2, to: 3, at: 1 }])
   })
+
+  it("keeps readable names when a map sends ids as names", () => {
+    const base = {
+      id: "c",
+      map: { subskills: [{ id: "scan-types", name: "Scan types", level: 1 }], focus: "scan-types", overall: 20 },
+      phase: "teaching",
+      misconceptions: [],
+      levelEvents: [],
+    } as unknown as Course
+    const next = applyEvents(
+      base,
+      [
+        {
+          name: "update_skill_map",
+          source: "tool",
+          input: {
+            subskills: [
+              { id: "scan-types", name: "scan-types", level: 2 },
+              { id: "cost-model", name: "cost-model", level: 1 },
+            ],
+            focus: "scan-types",
+            overall: 30,
+          },
+        },
+      ],
+      { at: 1, kind: "answer", assistantTurns: 9 },
+    )
+    expect(next.map?.subskills.map((s) => s.name)).toEqual(["Scan types", "Cost model"])
+    expect(next.levelEvents[0]?.name).toBe("Scan types")
+  })
+
+  it("names level changes from the turn's final map, in words", () => {
+    const base = {
+      id: "c",
+      map: {
+        subskills: [
+          { id: "btree", name: "btree", level: 1 },
+          { id: "scan-types", name: "scan-types", level: 2 },
+        ],
+        focus: "scan-types",
+        overall: 30,
+      },
+      phase: "teaching",
+      misconceptions: [],
+      levelEvents: [],
+    } as unknown as Course
+    const next = applyEvents(
+      base,
+      [
+        { name: "level_change", source: "tool", input: { subskill_id: "btree", from: 1, to: 2, evidence: "Traced a lookup." } },
+        { name: "level_change", source: "tool", input: { subskill_id: "scan-types", from: 2, to: 3, evidence: "Applied it unprompted." } },
+        {
+          name: "update_skill_map",
+          source: "tool",
+          input: {
+            subskills: [
+              { id: "btree", name: "B-tree lookups", level: 2 },
+              { id: "scan-types", name: "scan-types", level: 3 },
+            ],
+            focus: "scan-types",
+            overall: 50,
+          },
+        },
+      ],
+      { at: 1, kind: "answer", assistantTurns: 10 },
+    )
+    expect(next.levelEvents.map((e) => e.name)).toEqual(["B-tree lookups", "Scan types"])
+  })
 })

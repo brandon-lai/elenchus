@@ -31,3 +31,8 @@ eval/results/
 .env.*
 !.env.example
 .vercel
+
+# Mac app build output
+desktop/build/
+desktop/renderer/
+desktop/release/

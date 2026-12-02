@@ -50,6 +50,7 @@ function targets(): Target[] {
     return spec.split(",").map((t) => {
       const [provider, model] = t.trim().split(":") as [ProviderId, string | undefined]
       if (provider === "scripted") return { provider, model: DEMO_MODEL }
+      if (provider === "copilot") throw new Error("Copilot turns run inside the Mac app, so this eval can’t drive them.")
       return { provider, model: model ?? DEFAULT_SETTINGS.models[provider] }
     })
   }

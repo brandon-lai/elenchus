@@ -24,6 +24,7 @@ import {
 import { deleteCourse, turnsOf } from "@/lib/db"
 import { courseMarkdown, download, mapImage, saveBlockFor } from "@/lib/exportCourse"
 import { fileSlug } from "@/lib/format"
+import { PLACE } from "@/lib/platform"
 import { currentScheme } from "@/lib/theme"
 import type { Course } from "@/lib/types"
 import { cn } from "@/lib/utils"
@@ -118,7 +119,7 @@ export function CourseMenu({ course, variant = "session", onShowMap, onSkipFinal
           <AlertDialogHeader>
             <AlertDialogTitle>Delete this course?</AlertDialogTitle>
             <AlertDialogDescription>
-              {course.topic}, its map and every turn will be removed from this browser. This can’t be undone.
+              “{course.topic}”, with its map and every turn, will be removed from {PLACE}. This can’t be undone.
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>

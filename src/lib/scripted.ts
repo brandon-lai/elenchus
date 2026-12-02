@@ -235,7 +235,7 @@ Your weakest areas:
 
 - **B-tree lookups.** You recovered after the review, but expression lookups (\`lower(email)\`) are the place to revisit first.
 - **Partial indexes.** You reached the target late; check when the planner can prove a query matches the index predicate.
-- **Composite indexes.** Earlier you treated a composite index as two separate ones. That is fixed, but watch for it when an index has three or more columns.`,
+- **Index-only scans.** You reached the target here last; check when Postgres still has to visit the table, and why the visibility map decides it.`,
     events: [
       { name: "set_phase", input: { phase: "complete" } },
       mapEvent(finalMap(target), null),

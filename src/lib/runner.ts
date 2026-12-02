@@ -2,13 +2,16 @@ import type { LanguageModelUsage } from "ai"
 import { useSyncExternalStore } from "react"
 
 import { buildSystemPrompt } from "./adapter"
+import type { DesktopError, HistoryMessage, TurnUsage } from "./bridge"
+import { copilotModelFor, noteCopilotError, runCopilotTurn } from "./copilot"
 import { db, getSettings, lastTurn, newId, turnsOf } from "./db"
-import { classifyError, errorFor, isAbort, refineNetworkError, type TurnError } from "./errors"
-import { diffMaps, parseMap, slugify } from "./mapParser"
+import { classifyError, desktopErrorFor, errorFor, isAbort, refineNetworkError, type TurnError } from "./errors"
+import { diffMaps, displayName, parseMap, slugify } from "./mapParser"
+import { DESKTOP } from "./platform"
 import { buildMessages, systemMessage } from "./prompt"
-import { getKey, loadModel, providerOptionsFor, type LiveProvider } from "./providers"
+import { getKey, loadModel, providerOptionsFor, usageKey, type LiveProvider } from "./providers"
 import { createScriptedModel, DEMO_MODEL, scriptReply, takeFault } from "./scripted"
-import type { Course, LevelEvent, SkillMap, SourcedEvent, Turn, TurnKind, Usage } from "./types"
+import type { Course, LevelEvent, ProviderId, SkillMap, SourcedEvent, Turn, TurnKind, Usage } from "./types"
 
 /** Gaps longer than this between two actions count as a break, not study time. */
 export const IDLE_CAP_MS = 5 * 60 * 1000
@@ -85,17 +88,20 @@ function studyDelta(course: Course, now: number) {
 
 const emptyUsage = (): Usage => ({ input: 0, output: 0, cacheRead: 0, cacheWrite: 0, ms: 0, turns: 0 })
 
-function addUsage(course: Course, model: string, u: Partial<Usage>): Record<string, Usage> {
-  const prev = course.usage[model] ?? emptyUsage()
+/** Add to a course's usage under `key` (see usageKey). */
+export function addUsage(course: Pick<Course, "usage">, key: string, u: Partial<Usage>): Record<string, Usage> {
+  const prev = course.usage[key] ?? emptyUsage()
+  const credits = prev.credits != null || u.credits != null ? (prev.credits ?? 0) + (u.credits ?? 0) : undefined
   return {
     ...course.usage,
-    [model]: {
+    [key]: {
       input: prev.input + (u.input ?? 0),
       output: prev.output + (u.output ?? 0),
       cacheRead: prev.cacheRead + (u.cacheRead ?? 0),
       cacheWrite: prev.cacheWrite + (u.cacheWrite ?? 0),
       ms: prev.ms + (u.ms ?? 0),
       turns: prev.turns + (u.turns ?? 0),
+      ...(credits != null && { credits }),
     },
   }
 }
@@ -108,6 +114,11 @@ function usageFrom(u: LanguageModelUsage | undefined): Partial<Usage> {
     cacheRead: u.inputTokenDetails?.cacheReadTokens ?? 0,
     cacheWrite: u.inputTokenDetails?.cacheWriteTokens ?? 0,
   }
+}
+
+function copilotUsage(u: TurnUsage | undefined): Partial<Usage> | undefined {
+  if (!u?.calls) return undefined
+  return { input: u.input, output: u.output, cacheRead: u.cacheRead, cacheWrite: u.cacheWrite, credits: u.credits }
 }
 
 // Applying events to a course. Pure, so it's tested directly.
@@ -134,7 +145,9 @@ export function applyEvents(course: Course, events: SourcedEvent[], ctx: ApplyCo
     ...course,
     misconceptions: [...course.misconceptions],
     levelEvents: [...course.levelEvents],
-    map: course.map ? { ...course.map, subskills: course.map.subskills.map((s) => ({ ...s })) } : undefined,
+    map: course.map
+      ? { ...course.map, subskills: course.map.subskills.map((s) => ({ ...s, name: displayName(s.name, s.id) })) }
+      : undefined,
   }
   const changed = new Set<string>()
   let sawPhase = false
@@ -159,7 +172,7 @@ export function applyEvents(course: Course, events: SourcedEvent[], ctx: ApplyCo
           let id = prevMap ? resolveId(prevMap, s.id) : slugify(s.id) || slugify(s.name)
           while (used.has(id)) id = `${id}-2`
           used.add(id)
-          return { id, name: s.name.trim(), level: Math.max(0, Math.min(5, Math.round(s.level))) }
+          return { id, name: displayName(s.name, id, prevMap), level: Math.max(0, Math.min(5, Math.round(s.level))) }
         })
         const focusId = e.input.focus ? resolveId({ subskills, focus: null, overall: 0 }, e.input.focus) : null
         next.map = {
@@ -177,7 +190,7 @@ export function applyEvents(course: Course, events: SourcedEvent[], ctx: ApplyCo
         changed.add(id)
         next.levelEvents.push({
           subskillId: id,
-          name: sub?.name ?? e.input.subskill_id,
+          name: sub?.name ?? displayName(e.input.subskill_id, id),
           from: e.input.from,
           to,
           evidence: e.input.evidence.trim() || undefined,
@@ -207,6 +220,11 @@ export function applyEvents(course: Course, events: SourcedEvent[], ctx: ApplyCo
       }
     }
   }
+
+  // Name this turn's level changes from the turn's final map, which may have arrived after them.
+  next.levelEvents = next.levelEvents.map((ev) =>
+    ev.at === ctx.at ? { ...ev, name: next.map?.subskills.find((s) => s.id === ev.subskillId)?.name ?? ev.name } : ev,
+  )
 
   // Without set_phase, follow the skill's order: placement until the first map.
   if (!sawPhase && prevPhase === "placement" && next.map) next.phase = "teaching"
@@ -262,7 +280,7 @@ export async function sendTurn(courseId: string, text: string, kind: TurnKind): 
       updatedAt: now,
       lastActiveAt: now,
       studyMs: course.studyMs + delta,
-      usage: addUsage(course, course.model, { ms: delta }),
+      usage: addUsage(course, usageKey(course.provider, course.model), { ms: delta }),
       revealPending: false,
       justTellMeLock: kind === "just-tell-me" ? true : course.justTellMeLock,
     })
@@ -330,8 +348,13 @@ async function generate(courseId: string, user: { kind: TurnKind; text: string }
   if (!course) return { ok: false }
   const settings = await getSettings()
   const scripted = course.provider === "scripted"
-  const provider = scripted ? "scripted" : settings.provider
-  const modelId = scripted ? DEMO_MODEL : settings.models[settings.provider]
+  // Only a typed answer is kept to retry; a start or a command has nothing to keep.
+  const answered = user.kind === "answer"
+  // The Mac app runs every real course on GitHub Copilot, whichever provider a
+  // course came from; the web app runs it on the learner's own key.
+  const copilot = !scripted && DESKTOP
+  const provider: ProviderId = scripted ? "scripted" : copilot ? "copilot" : settings.provider
+  let modelId = scripted ? DEMO_MODEL : copilot ? "" : settings.models[settings.provider]
   const useTools = scripted || settings.tools
 
   let model
@@ -340,6 +363,15 @@ async function generate(courseId: string, user: { kind: TurnKind; text: string }
     const reply = scriptReply(course, await turnsOf(courseId))
     nextStep = reply.nextStep
     model = createScriptedModel(reply, { fault: takeFault(), pace: overrides.pace, tools: settings.tools })
+  } else if (copilot) {
+    const picked = await copilotModelFor(settings.copilotModel)
+    if ("error" in picked) {
+      noteCopilotError(picked.error)
+      errors.set(courseId, desktopErrorFor(picked.error, { answered }))
+      emit()
+      return { ok: false }
+    }
+    modelId = picked.model
   } else {
     const key = getKey(provider as LiveProvider)
     if (!key) {
@@ -350,7 +382,7 @@ async function generate(courseId: string, user: { kind: TurnKind; text: string }
     try {
       model = await loadModel(provider as LiveProvider, modelId, key)
     } catch {
-      errors.set(courseId, errorFor("offline", provider))
+      errors.set(courseId, errorFor("offline", provider, { answered }))
       emit()
       return { ok: false }
     }
@@ -364,42 +396,73 @@ async function generate(courseId: string, user: { kind: TurnKind; text: string }
   let text = ""
   const events: SourcedEvent[] = []
   let failure: unknown
+  /** A Copilot turn's failure, already sorted by main. */
+  let desktopFailure: DesktopError | undefined
   let aborted = false
-  let usage: LanguageModelUsage | undefined
+  let spent: Partial<Usage> | undefined
 
   try {
-    const [{ streamText }, { tutorTools, toSourced }] = await loadEngine()
-    const turns = await turnsOf(courseId)
-    const { messages } = buildMessages(turns, provider)
-    const result = streamText({
-      model,
-      instructions: systemMessage(overrides.systemPrompt ?? buildSystemPrompt(), provider),
-      messages,
-      tools: useTools ? tutorTools : undefined,
-      // Stop once a step has produced visible text; a model that calls tools
-      // before writing gets up to two more steps to write.
-      stopWhen: [({ steps }) => (steps.at(-1)?.text ?? "").trim().length > 0, ({ steps }) => steps.length >= 3],
-      maxRetries: 0,
-      abortSignal: controller.signal,
-      providerOptions: providerOptionsFor(provider),
-      onError: () => {},
-    })
-    for await (const part of result.fullStream) {
-      if (part.type === "text-delta") {
-        text += part.text
-        live.set(courseId, { status: "streaming", model: modelId, provider, text })
-        emitSoon()
-      } else if (part.type === "tool-call") {
-        if ((part as { invalid?: boolean }).invalid) continue
-        const e = toSourced(part.toolName, part.input)
-        if (e) events.push(e)
-      } else if (part.type === "finish") {
-        usage = part.totalUsage
-      } else if (part.type === "error") {
-        failure = part.error
-        break
-      } else if (part.type === "abort") {
-        aborted = true
+    if (copilot) {
+      const [{ toSourced }, turns] = await Promise.all([import("./toolSchemas"), turnsOf(courseId)])
+      const { messages } = buildMessages(turns, provider)
+      const last = messages.at(-1)
+      if (!last || last.role !== "user" || typeof last.content !== "string") throw new Error("No learner message to answer")
+      const history: HistoryMessage[] = messages
+        .slice(0, -1)
+        .map((m) => ({ role: m.role === "user" ? "user" : "assistant", content: typeof m.content === "string" ? m.content : "" }))
+      const result = await runCopilotTurn(
+        { model: modelId, tools: settings.tools, history, prompt: last.content },
+        {
+          signal: controller.signal,
+          onText: (sofar) => {
+            text = sofar
+            live.set(courseId, { status: "streaming", model: modelId, provider, text })
+            emitSoon()
+          },
+          onTool: (name, input) => {
+            const e = toSourced(name, input)
+            if (e) events.push(e)
+          },
+        },
+      )
+      text = result.text
+      spent = copilotUsage(result.usage)
+      if (result.outcome === "aborted") aborted = true
+      else if (result.outcome === "error") desktopFailure = result.error
+    } else {
+      const [{ streamText }, { tutorTools, toSourced }] = await loadEngine()
+      const turns = await turnsOf(courseId)
+      const { messages } = buildMessages(turns, provider)
+      const result = streamText({
+        model: model!,
+        instructions: systemMessage(overrides.systemPrompt ?? buildSystemPrompt(), provider),
+        messages,
+        tools: useTools ? tutorTools : undefined,
+        // Stop once a step has produced visible text; a model that calls tools
+        // before writing gets up to two more steps to write.
+        stopWhen: [({ steps }) => (steps.at(-1)?.text ?? "").trim().length > 0, ({ steps }) => steps.length >= 3],
+        maxRetries: 0,
+        abortSignal: controller.signal,
+        providerOptions: providerOptionsFor(provider),
+        onError: () => {},
+      })
+      for await (const part of result.fullStream) {
+        if (part.type === "text-delta") {
+          text += part.text
+          live.set(courseId, { status: "streaming", model: modelId, provider, text })
+          emitSoon()
+        } else if (part.type === "tool-call") {
+          if ((part as { invalid?: boolean }).invalid) continue
+          const e = toSourced(part.toolName, part.input)
+          if (e) events.push(e)
+        } else if (part.type === "finish") {
+          spent = usageFrom(part.totalUsage)
+        } else if (part.type === "error") {
+          failure = part.error
+          break
+        } else if (part.type === "abort") {
+          aborted = true
+        }
       }
     }
   } catch (e) {
@@ -413,15 +476,25 @@ async function generate(courseId: string, user: { kind: TurnKind; text: string }
     if (controller.signal.aborted) aborted = true
 
     const now = Date.now()
+    const key = usageKey(provider, modelId)
+    // A turn that failed or was stopped can still have cost something.
+    const recordSpent = async () => {
+      if (!spent) return
+      const fresh = await db.courses.get(courseId)
+      if (fresh) await db.courses.update(courseId, { usage: addUsage(fresh, key, spent) })
+    }
+
     if (aborted && !text.trim()) {
       live.delete(courseId)
+      await recordSpent()
       const restore = await withdraw(courseId)
       emit()
       return { ok: false, restore }
     }
 
-    if (failure || aborted || !text.trim()) {
+    if (failure || desktopFailure || aborted || !text.trim()) {
       live.delete(courseId)
+      await recordSpent()
       if (text.trim()) {
         const last = await lastTurn(courseId)
         const id = newId()
@@ -438,11 +511,14 @@ async function generate(courseId: string, user: { kind: TurnKind; text: string }
         })
         settle(courseId, { status: "settled", model: modelId, provider, text, turnId: id })
       }
+      const partial = !!text.trim()
       let err: TurnError
       if (aborted) err = { kind: "unknown", message: "You stopped this reply. Retry to ask again." }
-      else if (failure) {
-        const partial = !!text.trim()
-        err = await refineNetworkError(classifyError(failure, provider, { partial }), provider, { partial })
+      else if (desktopFailure) {
+        noteCopilotError(desktopFailure)
+        err = desktopErrorFor(desktopFailure, { partial, answered })
+      } else if (failure) {
+        err = await refineNetworkError(classifyError(failure, provider, { partial, answered }), provider, { partial, answered })
       }
       else err = { kind: "model-error", message: "The reply came back empty. Retry this turn." }
       errors.set(courseId, err)
@@ -481,7 +557,7 @@ async function generate(courseId: string, user: { kind: TurnKind; text: string }
         model: modelId,
         scriptStep: nextStep ?? updated.scriptStep,
         studyMs: fresh.studyMs + delta,
-        usage: addUsage({ ...updated, usage: fresh.usage }, modelId, { ...usageFrom(usage), ms: delta, turns: 1 }),
+        usage: addUsage({ usage: fresh.usage }, key, { ...spent, ms: delta, turns: 1 }),
         lastActiveAt: now,
         updatedAt: now,
       })

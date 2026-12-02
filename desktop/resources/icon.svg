@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
+  <!-- The favicon's level ramp on Apple's macOS icon grid: an 824 px tile
+       centred on a 1024 px canvas. One favicon unit is 824 / 32 = 25.75 px. -->
+  <defs>
+    <filter id="drop" x="-20%" y="-20%" width="140%" height="140%">
+      <feDropShadow dx="0" dy="10" stdDeviation="12" flood-color="#0b0d10" flood-opacity="0.28"/>
+    </filter>
+  </defs>
+  <rect x="100" y="100" width="824" height="824" rx="185" fill="#f7f9fc" filter="url(#drop)"/>
+  <rect x="100.5" y="100.5" width="823" height="823" rx="184.5" fill="none" stroke="#0b0d10" stroke-opacity="0.08"/>
+  <rect x="280.25" y="280.25" width="278.1" height="103" rx="25.75" fill="#697179"/>
+  <rect x="280.25" y="460.5" width="185.4" height="103" rx="25.75" fill="#697179"/>
+  <rect x="280.25" y="640.75" width="463.5" height="103" rx="25.75" fill="#165e3c"/>
+</svg>

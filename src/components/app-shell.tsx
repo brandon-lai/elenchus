@@ -1,6 +1,8 @@
-import { Link, NavLink, Outlet, ScrollRestoration } from "react-router"
+import { useEffect } from "react"
+import { Link, NavLink, Outlet, ScrollRestoration, useLocation, useNavigate } from "react-router"
 
 import { SKILL_URL } from "@/lib/adapter"
+import { DESKTOP, desktopBridge, RELEASES_URL } from "@/lib/platform"
 import { GLOSS, PRONUNCIATION, REPO_URL } from "@/lib/site"
 import { cn } from "@/lib/utils"
 
@@ -8,6 +10,23 @@ const navLink =
   "inline-flex h-11 items-center rounded-md px-2.5 text-sm text-muted-foreground outline-none focus-ring transition-colors duration-150 ease-out hover:text-foreground aria-[current=page]:font-medium aria-[current=page]:text-foreground"
 
 export function AppShell() {
+  const navigate = useNavigate()
+  const location = useLocation()
+  // The Mac app's menu: Elenchus > Settings… (⌘,).
+  useEffect(
+    () =>
+      desktopBridge()?.onMenu((command) => {
+        if (command === "settings")
+          void navigate("/settings", { state: { fromMenu: true }, replace: window.location.pathname === "/settings" })
+      }),
+    [navigate]
+  )
+  // A page opened from the native menu has no link to keep focus on, and the
+  // control that had it is gone: start at the page instead of the body.
+  useEffect(() => {
+    if ((location.state as { fromMenu?: boolean } | null)?.fromMenu)
+      document.getElementById("main")?.focus({ preventScroll: true })
+  }, [location])
   return (
     <>
       <a
@@ -77,6 +96,14 @@ export function SiteFooter({ className }: { className?: string }) {
           </a>
           . Not affiliated with Jane Street.
         </p>
+        {!DESKTOP && (
+          <p>
+            <a href={RELEASES_URL} target="_blank" rel="noreferrer" className={footLink}>
+              Elenchus for Mac
+            </a>{" "}
+            runs the same tutor on your GitHub Copilot plan, with no API key.
+          </p>
+        )}
       </div>
     </footer>
   )

@@ -6,7 +6,7 @@ import { EXPORT_APP } from "./db"
 // imported, so zod stays out of the first page load.
 
 const phase = z.enum(["placement", "teaching", "review", "final", "complete"])
-const provider = z.enum(["anthropic", "openai", "google", "scripted"])
+const provider = z.enum(["anthropic", "openai", "google", "copilot", "scripted"])
 const subskill = z.object({ id: z.string(), name: z.string(), level: z.number().min(0).max(5) })
 const map = z.object({ subskills: z.array(subskill), focus: z.string().nullable(), overall: z.number() })
 

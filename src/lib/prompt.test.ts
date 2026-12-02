@@ -2,7 +2,7 @@ import { APICallError, RetryError } from "ai"
 import { afterEach, describe, expect, it, vi } from "vitest"
 
 import { buildSystemPrompt, SKILL } from "./adapter"
-import { classifyError, errorFor, refineNetworkError } from "./errors"
+import { classifyError, desktopErrorFor, errorFor, refineNetworkError } from "./errors"
 import { buildMessages, COMPACT_AFTER } from "./prompt"
 import { setKey } from "./providers"
 import type { SourcedEvent, Turn } from "./types"
@@ -94,6 +94,27 @@ describe("classifyError", () => {
       "The scripted demo is simulating a rate limit. Wait 20 seconds, then retry.",
     )
     expect(errorFor("missing-key", "openai").message).toMatch(/^Add an OpenAI API key/)
+  })
+
+  it("promises a saved answer only when the failed turn had one", () => {
+    expect(errorFor("offline", "openai", { answered: true }).message).toMatch(/Your answer is saved/)
+    expect(desktopErrorFor({ kind: "quota" }, { answered: true }).message).toMatch(/Your answer is saved/)
+    expect(errorFor("offline", "openai", { answered: false }).message).toBe("You’re offline. Retry when you’re back online.")
+    expect(desktopErrorFor({ kind: "offline" }, { answered: false }).message).toBe(
+      "Elenchus can’t reach GitHub. Retry when you’re back online.",
+    )
+    expect(desktopErrorFor({ kind: "quota" }, { answered: false }).message).not.toMatch(/answer/)
+    // A caller that forgets the flag must not promise an answer it never had.
+    expect(errorFor("offline", "openai").message).not.toMatch(/answer/)
+    expect(desktopErrorFor({ kind: "offline" }).message).not.toMatch(/answer/)
+    vi.stubGlobal("navigator", { onLine: false })
+    try {
+      const offline = classifyError(new TypeError("Failed to fetch"), "openai")
+      expect(offline.kind).toBe("offline")
+      expect(offline.message).not.toMatch(/answer/)
+    } finally {
+      vi.unstubAllGlobals()
+    }
   })
 })
 

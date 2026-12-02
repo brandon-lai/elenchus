@@ -5,6 +5,7 @@ import { CourseRow } from "@/components/course-row"
 import { Button, buttonVariants } from "@/components/ui/button"
 import { Empty, EmptyContent, EmptyDescription, EmptyTitle } from "@/components/ui/empty"
 import { useCourses, useDocumentTitle } from "@/lib/hooks"
+import { HERE } from "@/lib/platform"
 import { startDemo } from "@/routes/start"
 
 export default function LibraryRoute() {
@@ -27,7 +28,7 @@ export default function LibraryRoute() {
         <Empty className="mt-8">
           <EmptyTitle>No courses yet.</EmptyTitle>
           <EmptyDescription>
-            Each course you start is kept here, in this browser, with its map and every turn. Open one to pick up at its
+            Each course you start is kept here, {HERE}, with its map and every turn. Open one to pick up at its
             pending question.
           </EmptyDescription>
           <EmptyContent>
@@ -42,8 +43,8 @@ export default function LibraryRoute() {
       ) : (
         <>
           <p className="mt-2 text-label text-muted-foreground">
-            {courses.length === 1 ? "1 course" : `${courses.length} courses`}, most recent first. Stored in this browser
-            only.
+            {courses.length === 1 ? "1 course" : `${courses.length} courses`}, most recent first.
+            Stored {HERE} only.
           </p>
           <ul className="mt-4 divide-y divide-rule border-y border-rule">
             {courses.map((c) => (

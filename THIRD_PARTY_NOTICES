@@ -57,3 +57,38 @@ and in each package's LICENSE file.
 
 KaTeX fonts and styles: Copyright (c) 2013-2020 Khan Academy and other
 contributors. MIT License.
+
+-------------------------------------------------------------------------------
+The Mac app (desktop/)
+-------------------------------------------------------------------------------
+
+The Mac app bundles the material below as well. Inside the app, each licence
+file named here sits under Elenchus.app/Contents/Resources/, beside a copy of
+this file (THIRD_PARTY_NOTICES.txt) and of Elenchus's own LICENSE.txt.
+
+Electron 45.6.0: Copyright (c) Electron contributors, Copyright (c) 2013-2020
+GitHub Inc. MIT License, in LICENSE.electron.txt. Chromium and the libraries
+it includes are under the licences in LICENSES.chromium.html.
+
+GitHub Copilot SDK and runtime: @microsoft/copilot-sdk 2.0.5 and
+@microsoft/copilot-sdk-darwin-arm64 2.0.5, Copyright (c) Microsoft
+Corporation. MIT License, as declared in each package's package.json; the
+packages ship no separate licence file. Source:
+https://github.com/github/copilot-agent-runtime. Using GitHub Copilot through
+them is subject to GitHub's terms for Copilot.
+
+The runtime package also carries:
+- Unicode data under the Unicode License V3, in
+  app.asar.unpacked/node_modules/@microsoft/copilot-sdk-darwin-arm64/prebuilds/darwin-arm64/Unicode.LICENSE.txt
+- ripgrep 15.0.0, Copyright (c) 2015 Andrew Gallant, under the MIT License or
+  the Unlicense (https://github.com/BurntSushi/ripgrep)
+
+The SDK's own dependencies (koffi, lossless-json, vscode-jsonrpc and zod) are
+MIT-licensed, each with its licence inside the app's archive.
+
+Left out on purpose: the runtime package's OneAuth library
+(libMicrosoftAuthClientCore.dylib). It is under the Microsoft Software License
+Terms in OneAuthInterop.LICENSE.txt, whose section 3(e) forbids distributing
+the software. The runtime loads it only for Microsoft Entra ID sign-in, which
+Elenchus never uses. The "files" list in desktop/package.json excludes the
+library and its licence file from the app.

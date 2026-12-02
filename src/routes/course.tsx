@@ -25,6 +25,7 @@ import {
   useReducedMotion,
   useTurns,
 } from "@/lib/hooks"
+import { DESKTOP } from "@/lib/platform"
 import { markSession, retryTurn, sendTurn, stopTurn, useLiveTurn, withdrawTurn } from "@/lib/runner"
 import type { Course, SkillMap, Turn, TurnKind } from "@/lib/types"
 
@@ -43,10 +44,10 @@ function MissingCourse() {
   return (
     <Page>
       <h1 className="font-heading text-title-sm leading-tight font-semibold text-foreground">
-        This course isn’t in this browser
+        {DESKTOP ? "This course isn’t on this Mac" : "This course isn’t in this browser"}
       </h1>
       <p className="mt-3 max-w-prose text-[0.9375rem] text-foreground-2">
-        Courses live in the browser that started them. If you exported this one, import the file in Settings, or paste
+        {DESKTOP ? "Courses stay in the app that started them." : "Courses live in the browser that started them."} If you exported this one, import the file in Settings, or paste
         its save block on the start page.
       </p>
       <div className="mt-6 flex flex-wrap gap-2">

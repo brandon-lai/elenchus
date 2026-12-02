@@ -4,6 +4,7 @@ import { Collapsible } from "@base-ui/react/collapsible"
 import { ChevronRight } from "lucide-react"
 
 import { Page, SiteFooter } from "@/components/app-shell"
+import { CopilotNotice, copilotProblem } from "@/components/copilot-notice"
 import { CourseRow } from "@/components/course-row"
 import { Alert, AlertActions, AlertDescription } from "@/components/ui/alert"
 import { Button, buttonVariants } from "@/components/ui/button"
@@ -11,10 +12,12 @@ import { Input } from "@/components/ui/input"
 import { Segmented, SegmentedItem } from "@/components/ui/segmented"
 import { Textarea } from "@/components/ui/textarea"
 import { firstMessage } from "@/lib/adapter"
+import { copilotModelFor, refreshCopilot, useCopilot } from "@/lib/copilot"
 import { createCourse, lastOpenCourse } from "@/lib/db"
 import { clearResumeOnStart, resumeOnStart } from "@/lib/launch"
 import { useCourses, useDocumentTitle, useKeys, useSettings } from "@/lib/hooks"
 import { parseMap } from "@/lib/mapParser"
+import { DESKTOP } from "@/lib/platform"
 import { resumeMessage } from "@/lib/prompt"
 import { DEFAULT_SETTINGS, providerName } from "@/lib/providers"
 import { sendTurn } from "@/lib/runner"
@@ -51,15 +54,19 @@ export default function StartRoute() {
   const navigate = useNavigate()
   const settings = useSettings()
   const keys = useKeys()
+  const copilot = useCopilot()
   const courses = useCourses()
   const [checking, setChecking] = useState(resumeOnStart)
   const [topic, setTopic] = useState("")
   const [target, setTarget] = useState<Target>(4)
   const [emptyTried, setEmptyTried] = useState(false)
-  // Each Start pressed without a key: the topic it was for, and a count that
-  // replays the notice's fade so a repeat press still visibly answers.
+  // Each Start pressed without a key (or, in the Mac app, without Copilot): the
+  // topic it was for, and a count that replays the notice's fade so a repeat
+  // press still visibly answers.
   const [keyTried, setKeyTried] = useState<{ topic: string; n: number }>()
   const keyLinkRef = useRef<HTMLAnchorElement>(null)
+  const checkRef = useRef<HTMLButtonElement>(null)
+  const [announce, setAnnounce] = useState("")
   const [block, setBlock] = useState("")
   const [busy, setBusy] = useState(false)
   const inputRef = useRef<HTMLInputElement>(null)
@@ -92,23 +99,61 @@ export default function StartRoute() {
   const hasKey = keys[s.provider]
   const anyKey = Object.values(keys).some(Boolean)
   const recent = (courses ?? []).slice(0, 3)
+  // The Mac app runs the tutor on GitHub Copilot instead of a key.
+  const problem = DESKTOP ? copilotProblem(copilot, keyTried?.topic) : undefined
+  const canRun = DESKTOP ? copilot.auth?.state === "signed-in" && !!copilot.models?.models.length : hasKey
+  const firstCheck = DESKTOP && !copilot.auth
 
   // Start without a key hands focus to the way out; the link's description
   // reads the notice, so a screen reader hears what was blocked and why.
   useEffect(() => {
-    if (keyTried) keyLinkRef.current?.focus()
+    if (!keyTried) return
+    if (DESKTOP) checkRef.current?.focus()
+    else keyLinkRef.current?.focus()
   }, [keyTried])
+
+  const say = (text: string) => {
+    setAnnounce("")
+    requestAnimationFrame(() => setAnnounce(text))
+  }
+
+  const checkAgain = async () => {
+    const next = await refreshCopilot({ force: true })
+    const still = copilotProblem(next)
+    if (still) {
+      say(`Checked again. ${still.text}`)
+      return
+    }
+    setKeyTried(undefined)
+    inputRef.current?.focus()
+    say(next.auth?.state === "signed-in" && next.auth.login ? `Signed in as ${next.auth.login}. Ready to start.` : "Ready to start.")
+  }
 
   const begin = async (e: React.FormEvent) => {
     e.preventDefault()
+    if (busy) return
     const t = topic.trim()
     if (!t) {
       setEmptyTried(true)
       inputRef.current?.focus()
       return
     }
+    const refuse = () => setKeyTried((k) => ({ topic: t.length > 80 ? `${t.slice(0, 79)}…` : t, n: (k?.n ?? 0) + 1 }))
+    if (DESKTOP) {
+      setBusy(true)
+      const r = await copilotModelFor(s.copilotModel)
+      if ("error" in r) {
+        setBusy(false)
+        refuse()
+        return
+      }
+      const course = await createCourse({ topic: t, target, provider: "copilot", model: r.model })
+      navigate(`/c/${course.id}`)
+      void sendTurn(course.id, firstMessage(t, target), "start")
+      return
+    }
     if (!hasKey) {
-      setKeyTried((k) => ({ topic: t.length > 80 ? `${t.slice(0, 79)}…` : t, n: (k?.n ?? 0) + 1 }))
+      refuse()
       return
     }
     setBusy(true)
@@ -119,14 +164,15 @@ export default function StartRoute() {
 
   const resume = async () => {
     const text = block.trim()
-    if (!text) return
+    if (!text || busy) return
     setBusy(true)
-    const scripted = !hasKey
+    const live = DESKTOP ? await copilotModelFor(s.copilotModel) : undefined
+    const scripted = DESKTOP ? !live || "error" in live : !hasKey
     const course = await createCourse({
       topic: topicOfBlock(text),
       target: /target[^\n]*5\s*\/\s*5/i.test(text) ? 5 : 4,
-      provider: scripted ? "scripted" : s.provider,
-      model: scripted ? DEMO_MODEL : s.models[s.provider],
+      provider: scripted ? "scripted" : DESKTOP ? "copilot" : s.provider,
+      model: scripted ? DEMO_MODEL : live && "model" in live ? live.model : s.models[s.provider],
       scripted,
     })
     navigate(`/c/${course.id}`)
@@ -157,7 +203,9 @@ export default function StartRoute() {
             aria-describedby={emptyTried ? `${id}-empty` : undefined}
             className="h-11 text-base sm:flex-1 md:text-base"
           />
-          <Button type="submit" size="lg" disabled={busy}>
+          {/* Focusable while busy: the Mac app may re-check Copilot first, and a
+              disabled button would drop keyboard focus to the page. */}
+          <Button type="submit" size="lg" disabled={busy} focusableWhenDisabled>
             Start
           </Button>
         </div>
@@ -185,7 +233,26 @@ export default function StartRoute() {
         </div>
       </form>
 
-      {settings && !hasKey && (
+      {DESKTOP && problem && (
+        <CopilotNotice
+          key={keyTried?.n ?? 0}
+          ref={checkRef}
+          problem={problem}
+          checking={copilot.checking}
+          onCheck={() => void checkAgain()}
+          onDemo={() => void startDemo(navigate)}
+          descriptionId={`${id}-key`}
+          replay={!!keyTried}
+          describedByNotice={!!keyTried}
+        />
+      )}
+      {DESKTOP && (
+        <p role="status" className="sr-only">
+          {announce}
+        </p>
+      )}
+
+      {!DESKTOP && settings && !hasKey && (
         <Alert key={keyTried?.n ?? 0} className={cn("mt-8", keyTried && "note-in")}>
           <AlertDescription id={`${id}-key`}>
             {keyTried
@@ -282,11 +349,21 @@ export default function StartRoute() {
             className="mt-3 max-h-80 font-mono text-[0.8125rem] leading-relaxed md:text-[0.8125rem]"
           />
           <div className="mt-2 flex flex-wrap items-center gap-3">
-            <Button size="sm" variant="secondary" disabled={!block.trim() || busy} onClick={() => void resume()}>
-              {hasKey ? "Resume" : "Resume in the scripted demo"}
+            <Button
+              size="sm"
+              variant="secondary"
+              disabled={!block.trim() || busy || firstCheck}
+              focusableWhenDisabled={busy}
+              onClick={() => void resume()}
+            >
+              {canRun || firstCheck ? "Resume" : "Resume in the scripted demo"}
             </Button>
-            {!hasKey && (
-              <span className="text-label text-muted-foreground">Without a key, the demo’s pre-written questions continue it.</span>
+            {!canRun && !firstCheck && (
+              <span className="text-label text-muted-foreground">
+                {DESKTOP
+                  ? "Until Elenchus can reach GitHub Copilot, the demo’s pre-written questions continue it."
+                  : "Without a key, the demo’s pre-written questions continue it."}
+              </span>
             )}
           </div>
         </Collapsible.Panel>

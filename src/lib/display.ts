@@ -250,13 +250,20 @@ export function layoutTutorText(text: string, streaming = false): TutorLayout {
     })
   }
 
-  // The question starts at the first sentence with "?" in the last block that has one.
+  // The question starts at the tutor's own "Question:" label when it writes one,
+  // so the set-up it labels is set with the ask; otherwise at the first sentence
+  // with "?" in the last block that has one.
   let qi = -1
-  for (let i = blocks.length - 1; i >= 0; i--) {
+  let k = 0
+  for (let i = blocks.length - 1; i >= 0 && qi < 0; i--) {
+    const s = canSplitSentences(blocks[i]) ? sentencesOf(blocks[i]).findLastIndex((x) => QUESTION_LABEL.test(x)) : -1
+    if (s >= 0) [qi, k] = [i, s]
+  }
+  for (let i = blocks.length - 1; i >= 0 && qi < 0; i--) {
     const b = blocks[i]
     if (b.type !== "code" && b.type !== "map" && b.type !== "math" && hasQuestion(b.text)) {
       qi = i
-      break
+      k = canSplitSentences(b) ? Math.max(0, sentencesOf(b).findIndex(hasQuestion)) : 0
     }
   }
   if (qi < 0) return { preamble: blocks, question: [], hasMap }
@@ -264,22 +271,25 @@ export function layoutTutorText(text: string, streaming = false): TutorLayout {
   const qb = blocks[qi]
   const preamble = blocks.slice(0, qi)
   const question = blocks.slice(qi + 1)
-  if (canSplitSentences(qb)) {
-    const all = qb.sentences ?? (() => {
-      const s = splitSentences(qb.text)
-      return s.rest ? [...s.sentences, s.rest] : s.sentences
-    })()
-    const k = all.findIndex(hasQuestion)
-    if (k > 0) {
-      const lead = all.slice(0, k)
-      const tail = all.slice(k)
-      preamble.push({ ...qb, text: lead.join("").trimEnd(), sentences: qb.sentences ? lead : undefined, sentenceOffset: 0 })
-      question.unshift({ ...qb, key: `${qb.key}q`, text: tail.join(""), sentences: qb.sentences ? tail : undefined, sentenceOffset: k })
-      return { preamble, question, hasMap }
-    }
+  if (k > 0) {
+    const all = sentencesOf(qb)
+    const lead = all.slice(0, k)
+    const tail = all.slice(k)
+    preamble.push({ ...qb, text: lead.join("").trimEnd(), sentences: qb.sentences ? lead : undefined, sentenceOffset: 0 })
+    question.unshift({ ...qb, key: `${qb.key}q`, text: tail.join(""), sentences: qb.sentences ? tail : undefined, sentenceOffset: k })
+    return { preamble, question, hasMap }
   }
   question.unshift(qb)
   return { preamble, question, hasMap }
+}
+
+/** "**Question:**", "Question 2 of 4:", "Q:": where the tutor marks its question. */
+const QUESTION_LABEL = /^\s*(?:\*\*|__)?\s*(?:question(?:\s+for\s+you)?|q)(?:\s*\d+(?:\s+of\s+\d+)?)?\s*(?:\*\*|__)?\s*:/i
+
+function sentencesOf(b: ViewBlock): string[] {
+  if (b.sentences) return b.sentences
+  const s = splitSentences(b.text)
+  return s.rest ? [...s.sentences, s.rest] : s.sentences
 }
 
 /** Markdown to plain text, for screen-reader announcements and titles. */

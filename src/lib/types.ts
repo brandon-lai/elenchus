@@ -1,4 +1,4 @@
-export type ProviderId = "anthropic" | "openai" | "google" | "scripted"
+export type ProviderId = "anthropic" | "openai" | "google" | "copilot" | "scripted"
 
 export type Phase = "placement" | "teaching" | "review" | "final" | "complete"
 
@@ -40,6 +40,8 @@ export interface Usage {
   /** Study time attributed to this model, for cost per hour. */
   ms: number
   turns: number
+  /** AI Credits GitHub Copilot reported, for models used through the Mac app. */
+  credits?: number
 }
 
 export type ToolEvent =
@@ -108,8 +110,11 @@ export interface Course {
 }
 
 export interface Settings {
-  provider: Exclude<ProviderId, "scripted">
-  models: Record<Exclude<ProviderId, "scripted">, string>
+  /** The web app's provider, used with the learner's own key. */
+  provider: Exclude<ProviderId, "scripted" | "copilot">
+  models: Record<Exclude<ProviderId, "scripted" | "copilot">, string>
+  /** The Mac app's model on GitHub Copilot. Empty: the app's default for the account. */
+  copilotModel: string
   /** Use tool calls for structured events. Off: the app reads the ASCII map only. */
   tools: boolean
 }

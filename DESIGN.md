@@ -282,8 +282,12 @@ Input borders (`input`) clear 3:1 against the page in both schemes.
 - One 680 px column on every route. The course screen stacks: header, the map
   strip, earlier turns (collapsed behind "Show N earlier turns"), the current
   question, the composer, the command row.
-- An 8 px grid with a 4 px half step for icon gaps and segment gutters. 48 px
-  above the current question whenever earlier turns sit above it.
+- An 8 px grid for layout: sections, blocks and the column sit on 8 px steps
+  (8, 16, 24, 32, 48). Inside a block, a 4 px half step sets the finer rhythm:
+  icon gaps, segment gutters, and 12 px between a heading or label and its
+  lines. Control insets keep shadcn's 6 and 10 px, which centre 13 to 14 px
+  text in 32 to 44 px controls. 48 px above the current question whenever
+  earlier turns sit above it.
 - The skill-map drawer opens from the right at 640 px and wider (26 rem), and
   as a bottom sheet below that, capped at 85 % of the viewport height. The
   break sits at 640 rather than 768 so a phone held sideways gets the side
@@ -431,6 +435,54 @@ nothing.
   tutor's "weakest areas".
 - Reduced motion keeps opacity fades (see Motion).
 
+## The Mac app
+
+The Mac app (`desktop/`, Electron) is the same React UI in a native window, so
+the world, tokens and signature carry over unchanged. Only the surroundings
+differ:
+
+- **Window.** It opens at 1200 × 860 and stops shrinking at 400 × 600, so the
+  narrowest window gets the phone layout. Every desktop state was checked at
+  both sizes. The 680 px column stays. Before the page loads, the window is
+  painted in the system theme's paper colour, so a dark Mac doesn't flash
+  white.
+- **Menus.** A standard macOS menu bar:
+  - Elenchus › Settings… (⌘,)
+  - Edit, for text editing
+  - View, for zoom and full screen
+  - Window
+  - Help, with links that open in the browser
+
+  None of them takes a key from the tutor's command table
+  (`]`, `[`, `M`, ⌘J, ⌘Enter, Escape). A page opened from the menu starts
+  focus at its main region, because the control that had focus is gone.
+- **Copilot states.** Each state uses the same notice as the web app's key
+  notice:
+  - signed out
+  - no Copilot access, or no model that can run the tutor
+  - allowance used up
+  - rate-limited
+  - offline
+  - the runtime didn't start
+
+  The notice says what's wrong and the next step in plain words. Where a
+  command exists, it gives the exact command (`gh auth login`, with Copy).
+  "Check again" and the scripted demo are the ways out. Start never
+  pretends: it stays on the start screen and hands focus to "Check again".
+  Failures in the middle of a turn use the same inline notice and Retry as the
+  web app, and the learner's answer is kept.
+- **Busy controls stay focusable.** While they work, Start, Resume and Save
+  key mark themselves disabled with Base UI's `focusableWhenDisabled`. The
+  `disabled` attribute would drop keyboard focus to the page mid-action. The
+  fault pass caught this when an offline check took about 2 s.
+- **Model picker.** Settings lists the account's Copilot models that can make
+  tool calls. Each shows GitHub's price where the SDK reports one: a premium
+  request multiplier, or AI Credits per million tokens. The hint under the
+  picker explains the default, and the last choice is remembered.
+- **Contrast.** It was measured in every captured desktop state, at 1200 and
+  400 wide, in light and dark: 0 failures. The lowest pairs are the same as the
+  web app's: 5.23:1 light and 6.31:1 dark.
+
 ## Checks
 
 Measured on the final build, 2 December 2026.
@@ -446,7 +498,9 @@ Measured on the final build, 2 December 2026.
   blocks' edge fades rest at opacity 0, but they are decorative
   pseudo-elements that hold no content. Seven F1 warnings (straight quotes in
   copy) were fixed.
-- Motion scan (`transitions-agent` 0.11.2): 76/100. The three remaining
+- Motion scan (`transitions-agent` 0.11.2): 76/100, scanned without
+  `desktop/renderer`. That folder is the Mac app's gitignored build output,
+  and its minified CSS would add four notes about literal durations. The three remaining
   "major" findings are false positives. The drawer backdrop, the course menu
   and the drawer get their transitions from `components/ui` (`overlayClass`,
   `popClass`, the sheet), which the scanner does not follow. Its "info"
@@ -479,3 +533,36 @@ Measured on the final build, 2 December 2026.
   switch. That needed
   `z.config({ jitless: true })`: without it, Zod's `new Function` probe is
   reported as a `script-src` eval violation.
+- The Mac app, installed in Applications and driven over the Chrome DevTools
+  Protocol at 1200 × 860 and 400 × 600, in light and dark:
+  - the main pass, 19/19: the security probes, start, library, settings, the
+    model picker, the live course and its drawer, not-found, and keyboard
+    walks
+  - the scripted course, 31/31, with the same command-table, "Just tell me"
+    and hidden-command-row checks as the web harness
+  - a level change, 3/3: below 640 px its reason stays on one line, and the
+    drawer lists it in full
+  - each failure state from its own launch: signed out 9/9, runtime failed
+    8/8, offline through a dead proxy 8/8, no access, allowance used up, rate
+    limit and offline 5/5 each, and an error mid-reply 6/6
+  - the stdio runtime fallback, 2/2
+  - the menus, export and import, 10/10 (on the development build, which can
+    reach the native menu)
+  - View-menu zoom, as the viewport it produces: 150% and 200% on the default
+    window and 125% on the minimum (320 px), 36/36 with nothing scrolling
+    sideways or spilling. VoiceOver hasn't been tested.
+
+  0 contrast failures and 0 layout spills in every state.
+- The second design review found that `cn` (shadcn's class merger) read the
+  theme's own font sizes (`text-preamble`, `text-heading`, `text-label` and
+  the rest) as text colours. It dropped them whenever a colour class sat
+  beside them, so the tutor's feedback rendered at 14 px and dialog titles at
+  body size, in both apps. `src/lib/utils.ts` now registers every theme size
+  and shadow with the merger. A unit test checks those lists against the
+  stylesheet, and the passes above measure the rendered sizes: feedback 18 px,
+  questions 24 px, labels 13 px, dialog and drawer titles 22 px.
+- That review's second round returned "ship". Its two optional notes were
+  fixed afterwards and haven't been re-reviewed: the demo summary's subject,
+  and error messages that promised a saved answer by default. The main,
+  scripted, level-change, failure and stdio passes above ran again on the
+  rebuilt app.

@@ -1,4 +1,4 @@
-import type { SkillMap, Subskill } from "./types"
+import type { Course, SkillMap, Subskill } from "./types"
 
 /**
  * Fallback reader for the skill's ASCII map, for models that don't call tools.
@@ -28,6 +28,38 @@ export function slugify(name: string): string {
       .replace(/^-+|-+$/g, "")
       .slice(0, 48) || "subskill"
   )
+}
+
+/** A name that is only an id ("scan-types"), not words a learner reads. */
+export function isIdLike(name: string): boolean {
+  return /^[a-z0-9]+(?:[-_][a-z0-9]+)*$/.test(name.trim())
+}
+
+/**
+ * The name to show for a subskill. The skill draws its map rows by id, and
+ * models sometimes send the id as the name too; then the last readable name
+ * for that id stands, or failing that the id in words ("scan-types" → "Scan types").
+ */
+export function displayName(name: string, id: string, previous?: SkillMap): string {
+  const n = name.trim()
+  if (!isIdLike(n)) return n
+  const before = previous?.subskills.find((s) => s.id === id)?.name
+  if (before && !isIdLike(before)) return before
+  const words = n.replace(/[-_]+/g, " ")
+  return words.charAt(0).toUpperCase() + words.slice(1)
+}
+
+/** A saved course with every subskill and level change named in words, for courses saved before names were checked. */
+export function readableNames(course: Course): Course {
+  if (!course.map && !course.levelEvents?.length) return course
+  const map = course.map && {
+    ...course.map,
+    subskills: course.map.subskills.map((s) => ({ ...s, name: displayName(s.name, s.id) })),
+  }
+  const levelEvents = course.levelEvents?.map((e) =>
+    isIdLike(e.name) ? { ...e, name: displayName(e.name, e.subskillId, map) } : e,
+  )
+  return { ...course, map, levelEvents }
 }
 
 export function isMapRow(line: string): boolean {
@@ -65,7 +97,7 @@ export function parseMap(text: string, previous?: SkillMap): ParsedMap | null {
     let id = byName.get(name.toLowerCase()) ?? slugify(name)
     while (usedIds.has(id)) id = `${id}-2`
     usedIds.add(id)
-    subskills.push({ id, name, level })
+    subskills.push({ id, name: displayName(name, id, previous), level })
     if (/<-|current focus|←/i.test(m[4])) focus = id
   }
   if (subskills.length === 0) return null

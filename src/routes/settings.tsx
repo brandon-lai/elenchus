@@ -2,6 +2,8 @@ import { useId, useRef, useState } from "react"
 import { Eye, EyeOff } from "lucide-react"
 
 import { Page } from "@/components/app-shell"
+import { CopilotProblemBody, copilotProblem } from "@/components/copilot-notice"
+import { Alert } from "@/components/ui/alert"
 import {
   AlertDialog,
   AlertDialogAction,
@@ -18,7 +20,10 @@ import { Segmented, SegmentedItem } from "@/components/ui/segmented"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { Switch } from "@/components/ui/switch"
 import { SKILL_COMMIT, SKILL_URL } from "@/lib/adapter"
+import type { CopilotAllowance, CopilotModels } from "@/lib/bridge"
+import { credits, priceOf, refreshCopilot, resolveModel, shortPriceOf, useCopilot, type CopilotState } from "@/lib/copilot"
 import { deleteEverything, exportAll, importAll, saveSettings } from "@/lib/db"
+import { shortDate } from "@/lib/errors"
 import { download } from "@/lib/exportCourse"
 import { duration, money } from "@/lib/format"
 import { useCourses, useDocumentTitle, useKeys, useSettings } from "@/lib/hooks"
@@ -30,12 +35,14 @@ import {
   LIVE_PROVIDERS,
   listModels,
   modelLabel,
+  parseUsageKey,
   PRICES_AS_OF,
   PROVIDERS,
   setKey,
   type KeyCheck,
   type LiveProvider,
 } from "@/lib/providers"
+import { desktopBridge, DESKTOP, PLACE } from "@/lib/platform"
 import { GLOSS, PRONUNCIATION, REPO_URL } from "@/lib/site"
 import { setThemePref, useThemePref, type ThemePref } from "@/lib/theme"
 import type { Course, Usage } from "@/lib/types"
@@ -56,72 +63,58 @@ export default function SettingsRoute() {
     <Page className="flex flex-col gap-16">
       <h1 className="font-heading text-title-sm leading-tight font-semibold text-foreground">Settings</h1>
 
-      <Section title="Tutor model" id={`${id}-model`}>
-        <Row label="Provider" labelId={`${id}-provider`}>
-          <Segmented
-            aria-labelledby={`${id}-provider`}
-            value={provider}
-            onValueChange={(v) => void saveSettings({ provider: v as LiveProvider })}
-          >
-            {LIVE_PROVIDERS.map((p) => (
-              <SegmentedItem key={p} value={p}>
-                {PROVIDERS[p].name}
-              </SegmentedItem>
-            ))}
-          </Segmented>
-        </Row>
-
-        <KeyField key={provider} provider={provider} />
-
-        <Row label="Model" labelId={`${id}-model-label`}>
-          <Select
-            value={settings.models[provider]}
-            onValueChange={(v) => {
-              if (typeof v === "string") void saveSettings({ models: { ...settings.models, [provider]: v } })
-            }}
-            items={models.map((m) => ({ value: m.id, label: m.label }))}
-          >
-            <SelectTrigger aria-labelledby={`${id}-model-label`} aria-describedby={`${id}-model-hint`} className="sm:max-w-80">
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              {models.map((m) => (
-                <SelectItem key={m.id} value={m.id}>
-                  {m.label}
-                </SelectItem>
+      {DESKTOP ? (
+        <CopilotSettings sectionId={`${id}-model`} />
+      ) : (
+        <Section title="Tutor model" id={`${id}-model`}>
+          <Row label="Provider" labelId={`${id}-provider`}>
+            <Segmented
+              aria-labelledby={`${id}-provider`}
+              value={provider}
+              onValueChange={(v) => void saveSettings({ provider: v as LiveProvider })}
+            >
+              {LIVE_PROVIDERS.map((p) => (
+                <SegmentedItem key={p} value={p}>
+                  {PROVIDERS[p].name}
+                </SegmentedItem>
               ))}
-            </SelectContent>
-          </Select>
-          <p id={`${id}-model-hint`} className="mt-2 text-label text-muted-foreground">
-            No model has passed the faithfulness eval yet, so treat any of them as unproven. The eval and how to run it are
-            in the README.
-          </p>
-        </Row>
+            </Segmented>
+          </Row>
 
-        <div className="flex items-start justify-between gap-6">
-          <div>
-            <label htmlFor={`${id}-tools`} className="text-sm font-medium text-foreground">
-              Report progress as tool calls
-            </label>
-            <p id={`${id}-tools-hint`} className="mt-1 text-label text-muted-foreground">
-              The tutor sends map and level changes as structured events. Off: the app reads the map from the tutor’s
-              text instead.
+          <KeyField key={provider} provider={provider} />
+
+          <Row label="Model" labelId={`${id}-model-label`}>
+            <Select
+              value={settings.models[provider]}
+              onValueChange={(v) => {
+                if (typeof v === "string") void saveSettings({ models: { ...settings.models, [provider]: v } })
+              }}
+              items={models.map((m) => ({ value: m.id, label: m.label }))}
+            >
+              <SelectTrigger aria-labelledby={`${id}-model-label`} aria-describedby={`${id}-model-hint`} className="sm:max-w-80">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                {models.map((m) => (
+                  <SelectItem key={m.id} value={m.id}>
+                    {m.label}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+            <p id={`${id}-model-hint`} className="mt-2 text-label text-muted-foreground">
+              {UNTESTED} The README says how to run the test.
             </p>
-          </div>
-          <Switch
-            id={`${id}-tools`}
-            checked={settings.tools}
-            onCheckedChange={(v) => void saveSettings({ tools: v })}
-            aria-describedby={`${id}-tools-hint`}
-            className="mt-0.5"
-          />
-        </div>
+          </Row>
 
-        <p className="text-label text-muted-foreground">
-          Your key is kept in this browser’s storage and sent only to {info.name}, straight from this page. Elenchus has
-          no server.
-        </p>
-      </Section>
+          <ToolsSwitch />
+
+          <p className="text-label text-muted-foreground">
+            Your key is kept in this browser’s storage and sent only to {info.name}, straight from this page. Elenchus has
+            no server.
+          </p>
+        </Section>
+      )}
 
       <Section title="Appearance" id={`${id}-appearance`}>
         <ThemeRow />
@@ -146,15 +139,16 @@ export default function SettingsRoute() {
               socratic-tutor/SKILL.md
             </a>{" "}
             from janestreet/agent_skills at commit <code className="font-mono text-[0.8125rem]">{SKILL_COMMIT.slice(0, 7)}</code>,
-            used unmodified under the MIT licence. Elenchus puts a short adapter before it, asking the model to report its
-            map and level changes as tool calls.
+            used unmodified under the MIT licence. Elenchus puts a short adapter before it, so the model reports its map
+            and level changes to the app directly.
           </p>
           <p>
+            {DESKTOP && <>This is Elenchus {desktopBridge()?.appVersion} for Mac. </>}
             Elenchus is MIT licensed.{" "}
             <a href={REPO_URL} target="_blank" rel="noreferrer" className="underline hover:text-foreground">
               Source code
             </a>
-            . Not affiliated with Jane Street.
+            . Not affiliated with Jane Street{DESKTOP && " or GitHub"}.
           </p>
         </div>
       </Section>
@@ -184,6 +178,177 @@ function Row({ label, labelId, children }: { label: string; labelId: string; chi
   )
 }
 
+function ToolsSwitch() {
+  const settings = useSettings() ?? DEFAULT_SETTINGS
+  const id = useId()
+  return (
+    <div className="flex items-start justify-between gap-6">
+      <div>
+        <label htmlFor={`${id}-tools`} className="text-sm font-medium text-foreground">
+          Tutor reports map changes directly
+        </label>
+        <p id={`${id}-tools-hint`} className="mt-1 text-label text-muted-foreground">
+          Off: Elenchus reads them from the reply instead.
+        </p>
+      </div>
+      <Switch
+        id={`${id}-tools`}
+        checked={settings.tools}
+        onCheckedChange={(v) => void saveSettings({ tools: v })}
+        aria-describedby={`${id}-tools-hint`}
+        className="mt-0.5"
+      />
+    </div>
+  )
+}
+
+const UNTESTED = "No model has been fully tested yet for how closely it follows the tutor’s method."
+
+const PREFERRED_MODEL = "claude-haiku-5.5"
+
+/** Why the account's default model is the default; mirrors main's pickDefault. */
+function defaultReason(list: CopilotModels, selected: string): string {
+  const m = list.models.find((x) => x.id === list.defaultModel)
+  const it = selected === list.defaultModel ? "It’s the default" : `The default is ${m?.name ?? list.defaultModel}`
+  if (list.billing === "per-prompt" && m?.multiplier === 0) return `${it}: your plan includes it, so turns don’t use premium requests.`
+  if (list.defaultModel === PREFERRED_MODEL) {
+    return `${it}: in GitHub’s lowest price band, quick, and steady at following the tutor’s long instructions.`
+  }
+  if (m?.tokenPrice) return `${it}, with the lowest token price on your plan.`
+  return `${it}.`
+}
+
+/** Why there's no model to pick, in the same terms as the notice above it. */
+function noModelsText(c: CopilotState): string {
+  const auth = c.auth
+  if (!auth || (auth.state === "signed-in" && c.checking)) return "Loading Copilot’s models…"
+  if (auth.state === "offline" || c.modelsError?.kind === "offline") return "Copilot’s models appear here once Elenchus can reach GitHub."
+  if (auth.state === "runtime-failed" || c.modelsError?.kind === "runtime-failed") {
+    return "Copilot’s models appear here once Elenchus connects to Copilot."
+  }
+  if (c.modelsError?.kind === "no-access" || c.modelsError?.kind === "signed-out") {
+    return "Copilot’s models appear here once you sign in with an account that has Copilot."
+  }
+  if (auth.state === "signed-in") {
+    return c.modelsError ? "Copilot’s models appear here once the list loads." : "No Copilot model on this account can run the tutor."
+  }
+  return "Copilot’s models appear here once Elenchus is signed in."
+}
+
+function allowanceText(a: CopilotAllowance): string {
+  if (a.unlimited) return "Your plan’s Copilot allowance is unlimited."
+  const left = a.percentLeft > 0 && a.percentLeft < 1 ? "under 1%" : `${Math.floor(a.percentLeft)}%`
+  const until = shortDate(a.resetsAt)
+  return `${left[0].toUpperCase()}${left.slice(1)} of your Copilot allowance is left${until ? `. It resets ${until}` : ""}.`
+}
+
+/** The Mac app's tutor settings: the GitHub account, Copilot's models and the allowance. */
+function CopilotSettings({ sectionId }: { sectionId: string }) {
+  const settings = useSettings() ?? DEFAULT_SETTINGS
+  const copilot = useCopilot()
+  const id = useId()
+  const [announce, setAnnounce] = useState("")
+  const problem = copilotProblem(copilot)
+  const auth = copilot.auth
+  const list = copilot.models
+  const models = list?.models ?? []
+  const value = list ? resolveModel(list, settings.copilotModel) : ""
+  const selected = models.find((m) => m.id === value)
+  const price = selected && list ? priceOf(selected, list.billing) : undefined
+  const promo = selected?.promo
+    ? `${selected.promo.discountPercent}% off${shortDate(selected.promo.endsAt) ? ` until ${shortDate(selected.promo.endsAt)}` : ""}.`
+    : ""
+
+  const check = async () => {
+    setAnnounce("")
+    const next = await refreshCopilot({ force: true })
+    const p = copilotProblem(next)
+    setAnnounce(
+      p
+        ? `Checked again. ${p.text}`
+        : next.auth?.state === "signed-in" && next.auth.login
+          ? `Checked again. Signed in as ${next.auth.login}.`
+          : "Checked again. Signed in."
+    )
+  }
+
+  return (
+    <Section title="Tutor model" id={sectionId}>
+      <Row label="GitHub Copilot" labelId={`${id}-account`}>
+        {problem ? (
+          <Alert>
+            <CopilotProblemBody problem={problem} />
+          </Alert>
+        ) : auth?.state === "signed-in" ? (
+          <p className="text-sm text-foreground-2">
+            Signed in as <span className="font-medium text-foreground">{auth.login ?? "your GitHub account"}</span>
+            {auth.via === "gh-cli" ? " through the GitHub CLI" : ""}. Turns are billed to this account’s Copilot plan.
+          </p>
+        ) : (
+          <p className="text-sm text-muted-foreground">Checking GitHub Copilot…</p>
+        )}
+        <Button
+          size="sm"
+          variant="outline"
+          className="mt-3"
+          onClick={() => void check()}
+          aria-busy={copilot.checking || undefined}
+          aria-describedby={`${id}-check-status`}
+        >
+          {copilot.checking ? "Checking…" : "Check again"}
+        </Button>
+        <p id={`${id}-check-status`} role="status" className="sr-only">
+          {announce}
+        </p>
+      </Row>
+
+      <Row label="Model" labelId={`${id}-model-label`}>
+        {list && models.length ? (
+          <>
+            <Select
+              value={value}
+              onValueChange={(v) => {
+                if (typeof v === "string") void saveSettings({ copilotModel: v })
+              }}
+              items={models.map((m) => ({ value: m.id, label: m.name }))}
+            >
+              <SelectTrigger aria-labelledby={`${id}-model-label`} aria-describedby={`${id}-model-hint`} className="sm:max-w-80">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                {models.map((m) => {
+                  const short = shortPriceOf(m, list.billing)
+                  return (
+                    <SelectItem key={m.id} value={m.id} label={m.name}>
+                      <span className="flex items-baseline justify-between gap-4">
+                        <span className="truncate">{m.name}</span>
+                        {short && <span className="shrink-0 text-label text-muted-foreground">{short}</span>}
+                      </span>
+                    </SelectItem>
+                  )
+                })}
+              </SelectContent>
+            </Select>
+            <p id={`${id}-model-hint`} className="mt-2 text-label text-muted-foreground">
+              {price && <>{price}. {promo} </>}
+              {defaultReason(list, value)} {UNTESTED}
+            </p>
+          </>
+        ) : (
+          <p className="text-sm text-muted-foreground">{noModelsText(copilot)}</p>
+        )}
+        {list?.allowance && <p className="mt-2 text-label text-muted-foreground">{allowanceText(list.allowance)}</p>}
+      </Row>
+
+      <ToolsSwitch />
+
+      <p className="text-label text-muted-foreground">
+        Turns go from this Mac to GitHub Copilot, on your plan. Courses stay on this Mac. Elenchus has no server.
+      </p>
+    </Section>
+  )
+}
+
 type Status = { tone: "ok" | "error" | "info"; text: string }
 
 function KeyField({ provider }: { provider: LiveProvider }) {
@@ -198,6 +363,7 @@ function KeyField({ provider }: { provider: LiveProvider }) {
 
   const save = async (e: React.FormEvent) => {
     e.preventDefault()
+    if (checking) return
     const k = value.trim()
     if (!k) {
       setStatus({ tone: "error", text: `Paste ${aName(info.name)} API key first.` })
@@ -250,7 +416,7 @@ function KeyField({ provider }: { provider: LiveProvider }) {
           </Button>
         </div>
         <div className="flex gap-2">
-          <Button type="submit" disabled={checking}>
+          <Button type="submit" disabled={checking} focusableWhenDisabled>
             Save key
           </Button>
           {saved && (
@@ -307,6 +473,7 @@ function sumUsage(courses: Course[]): [string, Usage][] {
   for (const c of courses) {
     for (const [model, u] of Object.entries(c.usage ?? {})) {
       const p = by.get(model) ?? { input: 0, output: 0, cacheRead: 0, cacheWrite: 0, ms: 0, turns: 0 }
+      const credits = p.credits != null || u.credits != null ? (p.credits ?? 0) + (u.credits ?? 0) : undefined
       by.set(model, {
         input: p.input + u.input,
         output: p.output + u.output,
@@ -314,6 +481,7 @@ function sumUsage(courses: Course[]): [string, Usage][] {
         cacheWrite: p.cacheWrite + u.cacheWrite,
         ms: p.ms + u.ms,
         turns: p.turns + u.turns,
+        ...(credits != null && { credits }),
       })
     }
   }
@@ -322,20 +490,27 @@ function sumUsage(courses: Course[]): [string, Usage][] {
 
 const tokens = (n: number) => (n >= 10_000 ? `${Math.round(n / 1000)}k` : n.toLocaleString("en-US"))
 
-function providerOfModel(model: string) {
-  if (model === "scripted-demo") return "scripted" as const
-  return LIVE_PROVIDERS.find((p) => PROVIDERS[p].models.some((m) => m.id === model)) ?? "anthropic"
-}
-
-function usageCells(model: string, u: Usage) {
-  const scripted = model === "scripted-demo"
-  const cost = scripted ? 0 : estimateCost(model, u)
+function usageCells(key: string, u: Usage) {
+  const { provider, model } = parseUsageKey(key)
   const hours = u.ms / 3_600_000
-  return {
-    label: modelLabel(providerOfModel(model), model),
+  const base = {
+    label: provider === "copilot" && !DESKTOP ? `${model} on GitHub Copilot` : modelLabel(provider, model),
     turns: String(u.turns),
     time: duration(u.ms),
     tokens: `${tokens(u.input)} / ${tokens(u.output)}`,
+  }
+  // Copilot reports what each turn cost in AI Credits; nothing is estimated.
+  if (provider === "copilot") {
+    return {
+      ...base,
+      cost: u.credits == null ? "Not reported" : credits(u.credits),
+      perHour: u.credits == null || hours < 1 / 60 ? "–" : credits(u.credits / hours),
+    }
+  }
+  const scripted = provider === "scripted"
+  const cost = scripted ? 0 : estimateCost(model, u)
+  return {
+    ...base,
     cost: cost === undefined ? "No list price" : scripted ? "Free" : money(cost),
     perHour: cost === undefined || scripted || hours < 1 / 60 ? "–" : money(cost / hours),
   }
@@ -345,14 +520,17 @@ const USAGE_COLUMNS = [
   ["turns", "Turns"],
   ["time", "Study time"],
   ["tokens", "Tokens in / out"],
-  ["cost", "Est. cost"],
+  ["cost", DESKTOP ? "Cost" : "Est. cost"],
   ["perHour", "Per hour"],
 ] as const
 
 function UsageTable() {
   const courses = useCourses()
   if (!courses) return null
-  const rows = sumUsage(courses).map(([model, u]) => ({ model, ...usageCells(model, u) }))
+  const sums = sumUsage(courses)
+  const rows = sums.map(([model, u]) => ({ model, ...usageCells(model, u) }))
+  const kinds = new Set(sums.map(([key]) => parseUsageKey(key).provider))
+  const estimated = [...kinds].some((k) => k !== "copilot" && k !== "scripted")
   if (!rows.length) {
     return <p className="text-sm text-muted-foreground">Nothing yet. Time, tokens and cost appear here after your first turn.</p>
   }
@@ -403,7 +581,9 @@ function UsageTable() {
         </table>
       </div>
       <p className="text-label text-muted-foreground">
-        Estimates at list prices read on {PRICES_AS_OF}, counting cached tokens at full price, so your bill should be lower.
+        {kinds.has("copilot") && "GitHub Copilot rows show the AI Credits GitHub reported for each turn. "}
+        {estimated &&
+          `${kinds.has("copilot") ? "Other rows are e" : "E"}stimates at list prices read on ${PRICES_AS_OF}, counting cached tokens at full price, so your bill should be lower. `}
         Study time stops counting after five idle minutes.
       </p>
     </div>
@@ -419,7 +599,10 @@ function DataControls() {
     const file = await exportAll()
     const day = new Date().toISOString().slice(0, 10)
     download(JSON.stringify(file, null, 2), `elenchus-${day}.json`, "application/json")
-    setStatus({ tone: "ok", text: `Exported ${file.courses.length === 1 ? "1 course" : `${file.courses.length} courses`}. Keys are never included.` })
+    setStatus({
+      tone: "ok",
+      text: `Exported ${file.courses.length === 1 ? "1 course" : `${file.courses.length} courses`}.${DESKTOP ? "" : " Keys are never included."}`,
+    })
   }
 
   const onFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -440,8 +623,9 @@ function DataControls() {
   return (
     <div className="flex flex-col gap-4">
       <p className="text-sm text-foreground-2">
-        Courses live in this browser’s storage. Export them to keep a copy or move to another browser; importing a file
-        merges it with what’s here.
+        {DESKTOP
+          ? "Courses live on this Mac, in Elenchus’s own storage. Export them to keep a copy or to open them in the web version; importing a file merges it with what’s here."
+          : "Courses live in this browser’s storage. Export them to keep a copy or move to another browser; importing a file merges it with what’s here."}
       </p>
       <div className="flex flex-wrap gap-2">
         <Button variant="outline" onClick={() => void exportEverything()}>
@@ -459,9 +643,6 @@ function DataControls() {
           aria-hidden
           onChange={(e) => void onFile(e)}
         />
-        <Button variant="quiet" className="text-destructive hover:text-destructive" onClick={() => setConfirm(true)}>
-          Delete everything…
-        </Button>
       </div>
       <p
         aria-live="polite"
@@ -469,14 +650,18 @@ function DataControls() {
       >
         {status?.text}
       </p>
+      <Button variant="quiet" className="-ml-3 self-start text-destructive hover:text-destructive" onClick={() => setConfirm(true)}>
+        Delete everything…
+      </Button>
 
       <AlertDialog open={confirm} onOpenChange={setConfirm}>
         <AlertDialogContent>
           <AlertDialogHeader>
             <AlertDialogTitle>Delete everything?</AlertDialogTitle>
             <AlertDialogDescription>
-              Every course, its history, your settings and your API keys will be removed from this browser. Export first if
-              you want a copy. This can’t be undone.
+              {DESKTOP
+                ? "Every course, its history and your settings will be removed from this Mac. Your GitHub sign-in isn’t touched. Export first if you want a copy. This can’t be undone."
+                : "Every course, its history, your settings and your API keys will be removed from this browser. Export first if you want a copy. This can’t be undone."}
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
@@ -486,7 +671,7 @@ function DataControls() {
               onClick={async () => {
                 await deleteEverything()
                 setConfirm(false)
-                setStatus({ tone: "ok", text: "Everything Elenchus kept in this browser is deleted." })
+                setStatus({ tone: "ok", text: `Everything Elenchus kept in ${PLACE} is deleted.` })
               }}
             >
               Delete everything

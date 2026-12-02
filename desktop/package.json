@@ -1,0 +1,100 @@
+{
+  "name": "elenchus-desktop",
+  "productName": "Elenchus",
+  "private": true,
+  "version": "0.2.0",
+  "description": "A Socratic tutor for macOS that runs on your GitHub Copilot plan.",
+  "//": "The app leaves out the Copilot runtime's OneAuth library (libMicrosoftAuthClientCore). The runtime opens it only for Microsoft Entra sign-in, which Elenchus never uses, and its licence does not allow redistribution. See THIRD_PARTY_NOTICES.",
+  "author": "Brandon Lai",
+  "license": "MIT",
+  "homepage": "https://github.com/brandon-lai/elenchus",
+  "type": "commonjs",
+  "main": "build/main.js",
+  "scripts": {
+    "build:renderer": "cd .. && vite build --mode desktop",
+    "build:main": "node build.mjs",
+    "build": "npm run build:renderer && npm run build:main",
+    "typecheck": "cd .. && tsc -p desktop/tsconfig.json",
+    "start": "npm run build && electron .",
+    "dist": "npm run typecheck && npm run build && electron-builder --mac --arm64 --publish never"
+  },
+  "dependencies": {
+    "@microsoft/copilot-sdk": "2.0.5"
+  },
+  "devDependencies": {
+    "electron": "45.6.0",
+    "electron-builder": "26.18.0",
+    "esbuild": "0.28.2"
+  },
+  "build": {
+    "appId": "io.github.brandon-lai.elenchus",
+    "productName": "Elenchus",
+    "copyright": "Copyright © 2026 Brandon Lai. MIT licence.",
+    "directories": {
+      "output": "release",
+      "buildResources": "resources"
+    },
+    "files": [
+      "build/**",
+      "renderer/**",
+      "package.json",
+      "!node_modules/@microsoft/copilot-sdk-darwin-arm64/prebuilds/darwin-arm64/libMicrosoftAuthClientCore.dylib*",
+      "!node_modules/@microsoft/copilot-sdk-darwin-arm64/prebuilds/darwin-arm64/OneAuthInterop.LICENSE.txt"
+    ],
+    "asar": true,
+    "asarUnpack": [
+      "node_modules/@microsoft/copilot-sdk*/**"
+    ],
+    "extraResources": [
+      {
+        "from": "../LICENSE",
+        "to": "LICENSE.txt"
+      },
+      {
+        "from": "../THIRD_PARTY_NOTICES",
+        "to": "THIRD_PARTY_NOTICES.txt"
+      }
+    ],
+    "npmRebuild": false,
+    "electronLanguages": [
+      "en"
+    ],
+    "publish": null,
+    "artifactName": "${productName}-${version}-${arch}.${ext}",
+    "mac": {
+      "target": [
+        {
+          "target": "dmg",
+          "arch": [
+            "arm64"
+          ]
+        },
+        {
+          "target": "zip",
+          "arch": [
+            "arm64"
+          ]
+        }
+      ],
+      "category": "public.app-category.education",
+      "icon": "resources/icon.png",
+      "identity": "-",
+      "hardenedRuntime": false,
+      "gatekeeperAssess": false,
+      "darkModeSupport": true,
+      "minimumSystemVersion": "12.0"
+    },
+    "dmg": {
+      "writeUpdateInfo": false
+    },
+    "electronFuses": {
+      "runAsNode": false,
+      "enableCookieEncryption": true,
+      "enableNodeOptionsEnvironmentVariable": false,
+      "enableNodeCliInspectArguments": false,
+      "enableEmbeddedAsarIntegrityValidation": true,
+      "onlyLoadAppFromAsar": true,
+      "grantFileProtocolExtraPrivileges": false
+    }
+  }
+}

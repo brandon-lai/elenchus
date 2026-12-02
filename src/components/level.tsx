@@ -90,13 +90,15 @@ export function MapStrip({ map, onOpen, shortcut }: { map: SkillMap; onOpen: () 
 export function ReasonLine({ events, className }: { events: LevelEvent[]; className?: string }) {
   const [first, ...rest] = events
   if (!first) return null
+  // Below 640 px the line stays one line, so the sticky course bar can't eat
+  // the question's room; the drawer lists every change in full.
   return (
-    <p className={cn("note-in text-label text-mark", className)}>
-      <span className="font-semibold">{first.name}</span>{" "}
-      <span className="ml-1">
-        {levelMove(first.from, first.to)}
-        {first.evidence ? `: ${trimStop(first.evidence)}.` : "."}
+    <p className={cn("note-in text-label text-mark max-sm:line-clamp-1", className)}>
+      <span className="max-sm:whitespace-nowrap">
+        <span className="font-semibold">{first.name}</span>{" "}
+        <span className="ml-1">{levelMove(first.from, first.to)}</span>
       </span>
+      {first.evidence ? `: ${trimStop(first.evidence)}.` : "."}
       {rest.length > 0 && (
         <>
           {" "}
