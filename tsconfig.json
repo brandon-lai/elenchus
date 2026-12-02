@@ -1,5 +1,8 @@
 {
   "files": [],
+  // `npm run build` checks only the app and node projects: the eval imports the
+  // Mac app's Copilot code, whose SDK only desktop/ installs. `npx tsc -b` with
+  // desktop/ installed, or `cd desktop && npm run typecheck`, checks the eval too.
   "references": [
     {
       "path": "./tsconfig.app.json"

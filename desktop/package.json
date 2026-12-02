@@ -14,7 +14,7 @@
     "build:renderer": "cd .. && vite build --mode desktop",
     "build:main": "node build.mjs",
     "build": "npm run build:renderer && npm run build:main",
-    "typecheck": "cd .. && tsc -p desktop/tsconfig.json",
+    "typecheck": "cd .. && tsc -p desktop/tsconfig.json && tsc -b tsconfig.eval.json",
     "start": "npm run build && electron .",
     "dist": "npm run typecheck && npm run build && electron-builder --mac --arm64 --publish never"
   },

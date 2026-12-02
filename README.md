@@ -222,7 +222,7 @@ npm run dev        # http://localhost:5173
 npm test           # unit tests: map parser, prompt and errors, runner, faithfulness checks, display, class merging
 npm run eval       # faithfulness eval; scripted tutor only without a key (EVAL_TARGETS=copilot:<model> runs it on Copilot)
 npm run lint       # oxlint
-npm run build      # type-check and build to dist/
+npm run build      # type-check the web app and build to dist/
 npm run tokens     # regenerate src/styles/tokens.css and src/lib/palette.ts from the OKLCH ramps
 ```
 
@@ -230,7 +230,7 @@ Stack: Vite, React and TypeScript. It uses shadcn/ui on Base UI, Tailwind 4 with
 
 ### The Mac app
 
-The Mac app lives in `desktop/`: an Electron main process (`desktop/src/main.ts`) and its preload, around the same React source built with `vite build --mode desktop`. It needs the root `npm ci` first.
+The Mac app lives in `desktop/`: an Electron main process (`desktop/src/main.ts`) and its preload, around the same React source built with `vite build --mode desktop`. It needs the root `npm ci` first. Its type-check also covers the eval, which imports the app's Copilot code (`desktop/src/tutor.ts`).
 
 ```sh
 cd desktop
