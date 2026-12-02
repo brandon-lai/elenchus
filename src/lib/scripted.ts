@@ -270,7 +270,8 @@ CREATE INDEX orders_customer_created ON orders (customer_id, created_at);
 
 -- Uses the index: equality on the first column, range on the second.
 SELECT * FROM orders
-WHERE customer_id = 7 AND created_at > now() - interval '30 days';
+WHERE customer_id = 7
+  AND created_at > now() - interval '30 days';
 
 -- Uses the index and skips the sort: the rows for one customer
 -- are already in created_at order inside the index.

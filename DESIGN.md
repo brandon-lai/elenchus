@@ -331,8 +331,9 @@ keeps the same corners.
   whether or not the shortcut hint shows.
 - **Fields** focus with the 2 px pencil outline alone. The border keeps its
   rest colour, so the ring is never doubled.
-- **Code blocks**: SQL wraps, each line with a 2-character hanging indent, so
-  a query reads whole in a 390 px column. Other code (query plans, output)
+- **Code blocks**: SQL wraps, so a query reads whole in a 390 px column. A
+  wrapped line continues 2 characters past its own indent, so an indented
+  `AND` keeps reading as part of its clause. Other code (query plans, output)
   keeps its columns and scrolls sideways. When it does, the block's header
   says "Scrolls sideways" and the hidden edge fades into the block.
 - **Library rows**: progress toward the target is a thin bar in pencil at
@@ -458,12 +459,15 @@ Measured on the final build, 2 December 2026.
 - Keyboard: a real Tab walk through a teaching turn gives every stop a name
   and a visible ring, and reaches the map strip, the four commands and the
   answer field. Escape closes the drawer, menus and dialogs.
-- The capture harness passes 73 of 73 checks, with 0 layout spills and 0
+- The capture harness passes 75 of 75 checks, with 0 layout spills and 0
   console errors. Those checks cover every command-table shortcut, "Just tell
   me" locking after one use per question, and the command row hidden during
   placement and the final assessment. Since the design review they also
   cover:
-  - SQL wrapping at 390 and 1440
+  - SQL wrapping at 390 and 1440, with an indented line's continuation 2
+    characters past its own indent
+  - Start with no key, by pointer and by Enter: the notice names the topic and
+    focus moves to "Add a key", with its ring showing after Enter
   - a wide plan block saying it scrolls, with its fade following the scroll
   - a broken-off reply keeping the words that arrived
   - the menu button's focus ring staying on screen while the bar is pinned at
@@ -471,6 +475,7 @@ Measured on the final build, 2 December 2026.
   - start, library, settings and a course reflowing at 320 px with nothing
     pushed sideways
 - The production bundle, served with `vercel.json`'s headers, passes a
-  DOM-only smoke test (16/16) with no CSP violations. That needed
+  DOM-only smoke test (17/17) with no CSP violations, including a theme
+  switch. That needed
   `z.config({ jitless: true })`: without it, Zod's `new Function` probe is
   reported as a `script-src` eval violation.

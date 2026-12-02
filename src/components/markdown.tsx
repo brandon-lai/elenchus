@@ -1,4 +1,4 @@
-import { Fragment, memo, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react"
+import { Fragment, memo, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type CSSProperties, type ReactNode } from "react"
 import ReactMarkdown, { type Components } from "react-markdown"
 import remarkGfm from "remark-gfm"
 import remarkMath from "remark-math"
@@ -253,6 +253,17 @@ function useOverflowX<T extends HTMLElement>(content: unknown) {
   return { ref, ...edges }
 }
 
+/** Columns of leading whitespace, with tabs advancing to the next stop of the code block's tab-size: 2. */
+function leadColumns(line: string) {
+  let col = 0
+  for (const ch of line) {
+    if (ch === " ") col += 1
+    else if (ch === "\t") col = (Math.floor(col / 2) + 1) * 2
+    else break
+  }
+  return col
+}
+
 export function CodeBlock({ code, lang }: { code: string; lang?: string }) {
   const [tokens, setTokens] = useState<CodeToken[][]>()
   const [copied, setCopied] = useState(false)
@@ -289,13 +300,17 @@ export function CodeBlock({ code, lang }: { code: string; lang?: string }) {
 
   let body: ReactNode = code
   if (wrap) {
-    // One block per line, so a wrapped line can hang its continuation.
+    // One block per line, so a wrapped line can hang its continuation past
+    // the line's own indent (an indented AND reads as part of its clause).
     const lines = tokens ?? code.split("\n").map((l) => [{ content: l }] as CodeToken[])
-    body = lines.map((line, i) => (
-      <span key={i} className="code-line">
-        {spans(line)}
-      </span>
-    ))
+    body = lines.map((line, i) => {
+      const lead = leadColumns(line.map((t) => t.content).join(""))
+      return (
+        <span key={i} className="code-line" style={lead ? ({ "--code-lead": `${lead}ch` } as CSSProperties) : undefined}>
+          {spans(line)}
+        </span>
+      )
+    })
   } else if (tokens) {
     body = tokens.map((line, i) => (
       <Fragment key={i}>
