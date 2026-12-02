@@ -43,7 +43,7 @@ import {
   type LiveProvider,
 } from "@/lib/providers"
 import { desktopBridge, DESKTOP, PLACE } from "@/lib/platform"
-import { GLOSS, PRONUNCIATION, REPO_URL } from "@/lib/site"
+import { GLOSS, PRONUNCIATION, REPO_URL, SITE_URL } from "@/lib/site"
 import { setThemePref, useThemePref, type ThemePref } from "@/lib/theme"
 import type { Course, Usage } from "@/lib/types"
 import { cn } from "@/lib/utils"
@@ -143,7 +143,15 @@ export default function SettingsRoute() {
             and level changes to the app directly.
           </p>
           <p>
-            {DESKTOP && <>This is Elenchus {desktopBridge()?.appVersion} for Mac. </>}
+            {DESKTOP && (
+              <>
+                This is Elenchus {desktopBridge()?.appVersion} for Mac. It also runs{" "}
+                <a href={SITE_URL} target="_blank" rel="noreferrer" className="underline hover:text-foreground">
+                  on the web
+                </a>
+                , with your own API key.{" "}
+              </>
+            )}
             Elenchus is MIT licensed.{" "}
             <a href={REPO_URL} target="_blank" rel="noreferrer" className="underline hover:text-foreground">
               Source code

@@ -7,7 +7,7 @@
   "//": "The app leaves out the Copilot runtime's OneAuth library (libMicrosoftAuthClientCore). The runtime opens it only for Microsoft Entra sign-in, which Elenchus never uses, and its licence does not allow redistribution. See THIRD_PARTY_NOTICES.",
   "author": "Brandon Lai",
   "license": "MIT",
-  "homepage": "https://github.com/brandon-lai/elenchus",
+  "homepage": "https://elenchustutor.vercel.app",
   "type": "commonjs",
   "main": "build/main.js",
   "scripts": {

@@ -5,15 +5,13 @@ import { defineConfig, type Plugin } from "vite"
 import { VitePWA } from "vite-plugin-pwa"
 
 import { palette } from "./src/lib/palette.ts"
+import { SITE_URL } from "./src/lib/site.ts"
 
-// Absolute URLs for og:image. Vercel sets the production domain at build time;
-// elsewhere the tags fall back to a relative path.
-const productionHost = process.env.VERCEL_PROJECT_PRODUCTION_URL
-const siteUrl = productionHost ? `https://${productionHost}` : ""
-
+// The canonical address, for og:url, og:image and rel=canonical, in every
+// build: a preview deployment points at production rather than at itself.
 const siteUrlPlugin: Plugin = {
   name: "elenchus-site-url",
-  transformIndexHtml: (html) => html.replaceAll("%SITE_URL%", siteUrl),
+  transformIndexHtml: (html) => html.replaceAll("%SITE_URL%", SITE_URL),
 }
 
 // `vite build --mode desktop` builds the Mac app's renderer: the same UI, with

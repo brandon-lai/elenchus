@@ -5,7 +5,7 @@
 A Mac app that runs Jane Street's [socratic-tutor](https://github.com/janestreet/agent_skills/blob/45a7e47ad18b692e0df94df5619bc38b482f3d51/socratic-tutor/SKILL.md) skill, unmodified, on your GitHub Copilot plan. It turns the skill's text artifacts (the skill map, the commands, the save state) into real interface. The same interface also runs on the web, with your own API key.
 
 - **Mac app:** [latest release](https://github.com/brandon-lai/elenchus/releases/latest), for Macs with Apple silicon on macOS 12 or later
-- **Web:** https://elenchus-dusky.vercel.app, with your own Anthropic, OpenAI or Google key
+- **Web:** https://elenchustutor.vercel.app, with your own Anthropic, OpenAI or Google key (the first address, elenchus-dusky.vercel.app, still works)
 - **Source:** https://github.com/brandon-lai/elenchus
 
 Not affiliated with Jane Street or GitHub.

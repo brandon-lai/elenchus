@@ -33,7 +33,7 @@ import type {
   TurnRequest,
   TurnUsage,
 } from "../../src/lib/bridge"
-import { REPO_URL } from "../../src/lib/site"
+import { REPO_URL, SITE_URL } from "../../src/lib/site"
 import { TOOL_NAMES, toolDescriptions, toolSchemas } from "../../src/lib/toolSchemas"
 
 // ---------------------------------------------------------------------------
@@ -871,6 +871,7 @@ function buildMenu() {
     {
       role: "help",
       submenu: [
+        { label: "Elenchus on the Web", click: () => void shell.openExternal(SITE_URL) },
         { label: "Elenchus on GitHub", click: () => void shell.openExternal(REPO_URL) },
         { label: "The socratic-tutor skill", click: () => void shell.openExternal(SKILL_URL) },
       ],
