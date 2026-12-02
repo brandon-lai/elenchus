@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">
+  <style>
+    .tile { fill: #f7f9fc; stroke: #d1d5da }
+    .pencil { fill: #697179 }
+    .ink { fill: #165e3c }
+    @media (prefers-color-scheme: dark) {
+      .tile { fill: #101214; stroke: #2f3338 }
+      .pencil { fill: #7f878f }
+      .ink { fill: #88c8a3 }
+    }
+  </style>
+  <rect class="tile" x="0.5" y="0.5" width="31" height="31" rx="7" stroke-width="1" vector-effect="non-scaling-stroke"/>
+  <rect class="pencil" x="7" y="7" width="10.8" height="4" rx="1"/>
+  <rect class="pencil" x="7" y="14" width="7.2" height="4" rx="1"/>
+  <rect class="ink" x="7" y="21" width="18" height="4" rx="1"/>
+</svg>

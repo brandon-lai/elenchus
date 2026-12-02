@@ -1,0 +1,9 @@
+# Backstop only: Git deploys build from the commit. Patterns are anchored so
+# they never match a nested folder of the same name.
+/.env
+/.env.*
+!/.env.example
+/node_modules
+/dist
+/.vercel
+/eval/results

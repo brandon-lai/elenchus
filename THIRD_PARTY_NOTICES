@@ -1,0 +1,59 @@
+THIRD-PARTY NOTICES
+
+Elenchus includes the third-party material below. Each item keeps its own
+license. npm dependencies not listed here are bundled under the licenses in
+their packages (see package.json and package-lock.json).
+
+-------------------------------------------------------------------------------
+socratic-tutor skill (Jane Street)
+-------------------------------------------------------------------------------
+
+File:    src/skill/socratic-tutor/SKILL.md (vendored unmodified)
+Source:  https://github.com/janestreet/agent_skills/blob/45a7e47ad18b692e0df94df5619bc38b482f3d51/socratic-tutor/SKILL.md
+Commit:  45a7e47ad18b692e0df94df5619bc38b482f3d51
+License: MIT (copy at src/skill/socratic-tutor/LICENSE.md)
+
+Elenchus is not affiliated with or endorsed by Jane Street.
+
+The MIT License
+
+Copyright (c) 2026 Jane Street Group, LLC <opensource-contacts@janestreet.com>
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+
+-------------------------------------------------------------------------------
+Fonts (bundled through @fontsource-variable)
+-------------------------------------------------------------------------------
+
+Source Serif 4: Copyright Adobe (http://www.adobe.com/), with Reserved Font
+Name 'Source'. Licensed under the SIL Open Font License 1.1.
+
+Atkinson Hyperlegible Next: Copyright 2020-2024 The Atkinson Hyperlegible Next
+Project Authors (https://github.com/googlefonts/atkinson-hyperlegible-next).
+Licensed under the SIL Open Font License 1.1.
+
+Atkinson Hyperlegible Mono: Copyright 2020-2024 The Atkinson Hyperlegible Mono
+Project Authors (https://github.com/googlefonts/atkinson-hyperlegible-next-mono).
+Licensed under the SIL Open Font License 1.1.
+
+The SIL Open Font License 1.1 is at https://openfontlicense.org/open-font-license-official-text/
+and in each package's LICENSE file.
+
+KaTeX fonts and styles: Copyright (c) 2013-2020 Khan Academy and other
+contributors. MIT License.

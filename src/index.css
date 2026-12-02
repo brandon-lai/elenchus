@@ -1,0 +1,303 @@
+@import "tailwindcss";
+@import "shadcn/tailwind.css";
+@import "@fontsource-variable/source-serif-4/opsz.css";
+@import "@fontsource-variable/source-serif-4/opsz-italic.css";
+@import "@fontsource-variable/atkinson-hyperlegible-next/wght.css";
+@import "@fontsource-variable/atkinson-hyperlegible-mono/wght.css";
+@import "@fontsource-variable/atkinson-hyperlegible-mono/wght-italic.css";
+@import "./styles/tokens.css";
+
+/* Motion scale, from DESIGN.md "Motion": hover, press and exits; fades;
+   the drawer and level fills; the map reveal, rows a stagger apart. */
+:root {
+  --duration-fast: 150ms;
+  --duration-fade: 200ms;
+  --duration-enter: 250ms;
+  --duration-reveal: 300ms;
+  --stagger-reveal: 100ms;
+}
+
+@custom-variant dark (&:where([data-theme=dark], [data-theme=dark] *));
+
+/* Shiki's CSS-variables theme reads these. Code tokens differ by weight and
+   italics more than hue, so they map onto the grey code ramp. */
+:root {
+  --sh-foreground: var(--code-foreground);
+  --sh-background: var(--code);
+  --sh-token-keyword: var(--code-keyword);
+  --sh-token-string: var(--code-string);
+  --sh-token-string-expression: var(--code-string);
+  --sh-token-comment: var(--code-comment);
+  --sh-token-constant: var(--code-constant);
+  --sh-token-function: var(--code-foreground);
+  --sh-token-parameter: var(--code-foreground);
+  --sh-token-punctuation: var(--code-punctuation);
+  --sh-token-link: var(--code-foreground);
+  --sh-token-inserted: var(--code-foreground);
+  --sh-token-deleted: var(--code-comment);
+  --sh-token-changed: var(--code-foreground);
+}
+
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-foreground-2: var(--foreground-2);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-hover: var(--primary-hover);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-hover: var(--secondary-hover);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-faint: var(--faint);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-destructive-foreground: var(--destructive-foreground);
+  --color-destructive-hover: var(--destructive-hover);
+  --color-border: var(--border);
+  --color-rule: var(--rule);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --color-mark: var(--mark);
+  --color-mark-hover: var(--mark-hover);
+  --color-mark-foreground: var(--mark-foreground);
+  --color-level-track: var(--level-track);
+  --color-level-pencil: var(--level-pencil);
+  --color-level-ink: var(--level-ink);
+  --color-code: var(--code);
+  --color-code-foreground: var(--code-foreground);
+  --color-scrim: var(--scrim);
+  --shadow-ring: var(--shadow-ring);
+  --shadow-pop: var(--shadow-pop);
+  --shadow-panel: var(--shadow-panel);
+}
+
+@theme {
+  --font-sans: "Atkinson Hyperlegible Next Variable", "Atkinson Hyperlegible Next", ui-sans-serif, system-ui, sans-serif;
+  --font-serif: "Source Serif 4 Variable", "Source Serif 4", Georgia, ui-serif, serif;
+  --font-mono: "Atkinson Hyperlegible Mono Variable", "Atkinson Hyperlegible Mono", ui-monospace, "SF Mono", Menlo, monospace;
+  --font-heading: "Source Serif 4 Variable", "Source Serif 4", Georgia, ui-serif, serif;
+
+  /* Concentric radii: item 4 + padding 4 = popup 8; segment 6 + padding 2 = group 8. */
+  --radius-sm: 4px;
+  --radius-md: 6px;
+  --radius-lg: 8px;
+  --radius-xl: 12px;
+
+  --text-label: 0.8125rem;
+  --text-label--line-height: 1rem;
+  --text-preamble: 1.125rem;
+  --text-preamble--line-height: 1.55;
+  --text-question: 1.4375rem;
+  --text-question--line-height: 1.45;
+  --text-question-lg: 1.5rem;
+  --text-question-lg--line-height: 1.45;
+  --text-title: 2rem;
+  --text-title--line-height: 1.2;
+  --text-title-sm: 1.75rem;
+  --text-title-sm--line-height: 1.2;
+  --text-heading: 1.375rem;
+  --text-heading--line-height: 1.3;
+
+  --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+  --default-transition-duration: var(--duration-fast);
+  --default-transition-timing-function: cubic-bezier(0.23, 1, 0.32, 1);
+
+  --container-column: 680px;
+}
+
+/* One focus treatment for every control: a 2px ink outline that appears
+   instantly (outline never transitions). Ink, not the accent, so the accent
+   keeps meaning "current focus of study" and "level change". */
+@utility focus-ring {
+  &:focus-visible {
+    outline: 2px solid var(--ring);
+    outline-offset: 2px;
+  }
+}
+
+@layer base {
+  * {
+    @apply border-border;
+  }
+  html {
+    @apply bg-background font-sans;
+    overflow-x: clip;
+    -webkit-text-size-adjust: 100%;
+    caret-color: var(--foreground);
+    accent-color: var(--primary);
+    scrollbar-color: var(--scrollbar) transparent;
+    font-optical-sizing: auto;
+  }
+  body {
+    @apply bg-background text-sm text-foreground;
+    overflow-x: clip;
+    min-height: 100dvh;
+  }
+  ::selection {
+    background-color: var(--selection);
+    color: var(--foreground);
+  }
+  a {
+    text-underline-offset: 3px;
+    text-decoration-thickness: 1px;
+  }
+  :focus-visible {
+    outline: 2px solid var(--ring);
+    outline-offset: 2px;
+  }
+  h1,
+  h2,
+  h3 {
+    text-wrap: balance;
+  }
+  p,
+  li {
+    text-wrap: pretty;
+  }
+  input[type="search"]::-webkit-search-cancel-button {
+    -webkit-appearance: none;
+  }
+}
+
+@layer components {
+  /* Tutor text. Questions are set in the serif at reading size; everything
+     else on the page is UI type. */
+  .tutor-text {
+    @apply font-serif;
+    overflow-wrap: break-word;
+  }
+  .tutor-text > * + * {
+    margin-top: 0.75em;
+  }
+  .tutor-text :where(ul, ol) {
+    padding-left: 1.25em;
+  }
+  .tutor-text :where(ul) {
+    list-style: disc;
+  }
+  .tutor-text :where(ol) {
+    list-style: decimal;
+  }
+  .tutor-text :where(li + li) {
+    margin-top: 0.25em;
+  }
+  .tutor-text :where(strong) {
+    font-weight: 600;
+  }
+  .tutor-text :where(a) {
+    text-decoration-line: underline;
+  }
+  .tutor-text :where(h1, h2, h3, h4) {
+    font-weight: 600;
+    font-size: 1em;
+  }
+  .tutor-text :where(blockquote) {
+    padding-left: 1em;
+    color: var(--foreground-2);
+    font-style: italic;
+  }
+  .tutor-text :where(:not(pre) > code) {
+    @apply rounded-sm bg-code font-mono text-code-foreground;
+    font-size: 0.84em;
+    padding: 0.1em 0.3em;
+  }
+  .tutor-text :where(table) {
+    @apply font-sans text-sm;
+    border-collapse: collapse;
+    display: block;
+    overflow-x: auto;
+  }
+  .tutor-text :where(th, td) {
+    @apply border-b border-rule;
+    padding: 4px 12px 4px 0;
+    text-align: left;
+  }
+  .tutor-text :where(hr) {
+    @apply border-rule;
+  }
+  .tutor-text .katex-display {
+    overflow-x: auto;
+    overflow-y: hidden;
+    padding: 4px 0;
+  }
+
+  /* Code: a quiet grey block. Tokens differ by weight and italics, never hue,
+     so the one accent stays reserved for focus and level changes. */
+  .code-block {
+    @apply rounded-md bg-code font-mono text-code-foreground;
+    font-size: 0.875rem;
+    line-height: 1.6;
+    position: relative;
+  }
+  .code-block pre {
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+    padding: 16px;
+    tab-size: 2;
+  }
+  .code-block pre,
+  .code-block code {
+    font-family: inherit;
+    background: transparent;
+  }
+
+  /* Level segments: graphite (pencil) for 1-3, ink at 4, one fused bar at 5. */
+  .segment {
+    transition: background-color var(--duration-enter) var(--ease-out);
+  }
+  .segment-rise {
+    transform-origin: left center;
+    animation: segment-fill var(--duration-enter) var(--ease-out) both;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .segment-rise {
+      animation-name: fade-in;
+    }
+  }
+
+  /* Streaming text appears a sentence at a time. Opacity only, so it stays on
+     for reduced motion as a cross-fade rather than vanishing. */
+  .sentence-in {
+    animation: fade-in var(--duration-fade) var(--ease-out) both;
+  }
+  .note-in {
+    animation: fade-in var(--duration-fade) var(--ease-out) both;
+  }
+
+  /* The map reveal is the one authored moment: rows arrive 100ms apart, each
+     rising 12px out of a 4px blur. Reduced motion keeps the fade only. */
+  .reveal-in {
+    animation: fade-in var(--duration-reveal) var(--ease-out) both;
+    animation-delay: calc(var(--i, 0) * var(--stagger-reveal));
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    .reveal-in {
+      animation-name: reveal-rise;
+    }
+  }
+}
+
+@keyframes fade-in {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes reveal-rise {
+  from {
+    opacity: 0;
+    filter: blur(4px);
+    transform: translateY(12px);
+  }
+}
+@keyframes segment-fill {
+  from {
+    transform: scaleX(0);
+  }
+}
