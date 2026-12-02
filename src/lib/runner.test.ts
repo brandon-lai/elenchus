@@ -9,6 +9,28 @@ import type { Course, Turn } from "./types"
 // The runner against the scripted model: the real AI SDK stream loop, tool
 // calls, and Dexie commits, with no network.
 
+// Off by default. On, the scripted tutor calls its tools one per step with no
+// text and writes only after the last, as GPT-6 Luna does when it reveals a map.
+const stepwise = vi.hoisted(() => ({ on: false }))
+vi.mock("./scripted", async (importOriginal) => {
+  const real = await importOriginal<typeof import("./scripted")>()
+  const createScriptedModel: typeof real.createScriptedModel = (reply, opts) => {
+    const model = real.createScriptedModel(reply, opts)
+    if (!stepwise.on) return model
+    return {
+      ...model,
+      async doStream(options) {
+        const done = options.prompt.filter((m) => m.role === "tool").length
+        const step = done < reply.events.length ? { text: "", events: [reply.events[done]] } : { ...reply, events: [] }
+        // The scripted model only speaks on a first step, so it doesn't see the tool results.
+        const prompt = options.prompt.filter((m) => m.role !== "tool")
+        return real.createScriptedModel(step, opts).doStream({ ...options, prompt })
+      },
+    }
+  }
+  return { ...real, createScriptedModel }
+})
+
 beforeAll(() => configureRunner({ pace: 0 }))
 afterEach(async () => {
   await db.courses.clear()
@@ -53,6 +75,24 @@ describe("runner with the scripted tutor", () => {
     const turns = await turnsOf(c.id)
     expect(turns.map((t) => t.role)).toEqual(["user", "assistant", "user", "assistant", "user", "assistant", "user", "assistant", "user", "assistant"])
     expect(turns.at(-1)?.events?.map((e) => `${e.source}:${e.name}`)).toEqual(["tool:set_phase", "tool:update_skill_map", "tool:save_state"])
+  })
+
+  it("lets a model call its tools one step at a time and still write the reply", async () => {
+    stepwise.on = true
+    try {
+      const c = await demoCourse()
+      await sendTurn(c.id, "start", "start")
+      await answer(c.id, 4)
+      const now = await course(c.id)
+      expect(now.phase).toBe("teaching")
+      expect(now.map?.subskills).toHaveLength(6)
+      const last = (await turnsOf(c.id)).at(-1)
+      expect(last?.role).toBe("assistant")
+      expect(last?.text.trim()).not.toBe("")
+      expect(last?.events?.map((e) => `${e.source}:${e.name}`)).toEqual(["tool:set_phase", "tool:update_skill_map", "tool:save_state"])
+    } finally {
+      stepwise.on = false
+    }
   })
 
   it("records level changes with evidence, misconceptions and the just-tell-me lock", async () => {

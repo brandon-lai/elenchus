@@ -34,7 +34,7 @@ import type {
   TurnUsage,
 } from "../../src/lib/bridge"
 import { REPO_URL, SITE_URL } from "../../src/lib/site"
-import { TOOL_NAMES, toolDescriptions, toolSchemas } from "../../src/lib/toolSchemas"
+import { MAX_MODEL_CALLS, TOOL_NAMES, toolDescriptions, toolSchemas } from "../../src/lib/toolSchemas"
 
 // ---------------------------------------------------------------------------
 // Environment. A copy launched from a terminal that is itself running inside
@@ -72,8 +72,6 @@ const RENDERER_DIR = path.join(app.getAppPath(), "renderer")
 
 /** The model a new install starts on, when the account offers it. See README, "Default model". */
 const PREFERRED_MODEL = "claude-haiku-5.5"
-/** Model calls allowed per turn: one to answer, two more if it calls tools before writing. */
-const MAX_MODEL_CALLS = 3
 /** A turn with no word from the runtime for this long has stalled. */
 const STALL_MS = 120_000
 

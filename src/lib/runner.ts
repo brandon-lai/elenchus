@@ -11,6 +11,7 @@ import { DESKTOP } from "./platform"
 import { buildMessages, systemMessage } from "./prompt"
 import { getKey, loadModel, providerOptionsFor, usageKey, type LiveProvider } from "./providers"
 import { createScriptedModel, DEMO_MODEL, scriptReply, takeFault } from "./scripted"
+import { MAX_MODEL_CALLS } from "./toolSchemas"
 import type { Course, LevelEvent, ProviderId, SkillMap, SourcedEvent, Turn, TurnKind, Usage } from "./types"
 
 /** Gaps longer than this between two actions count as a break, not study time. */
@@ -438,9 +439,9 @@ async function generate(courseId: string, user: { kind: TurnKind; text: string }
         instructions: systemMessage(overrides.systemPrompt ?? buildSystemPrompt(), provider),
         messages,
         tools: useTools ? tutorTools : undefined,
-        // Stop once a step has produced visible text; a model that calls tools
-        // before writing gets up to two more steps to write.
-        stopWhen: [({ steps }) => (steps.at(-1)?.text ?? "").trim().length > 0, ({ steps }) => steps.length >= 3],
+        // Stop once a step has produced visible text. A model that calls its
+        // tools one step at a time before writing still gets a step to write.
+        stopWhen: [({ steps }) => (steps.at(-1)?.text ?? "").trim().length > 0, ({ steps }) => steps.length >= MAX_MODEL_CALLS],
         maxRetries: 0,
         abortSignal: controller.signal,
         providerOptions: providerOptionsFor(provider),

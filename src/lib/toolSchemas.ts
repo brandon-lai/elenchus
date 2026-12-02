@@ -50,6 +50,14 @@ export type ToolName = keyof typeof toolSchemas
 
 export const TOOL_NAMES = Object.keys(toolSchemas) as ToolName[]
 
+/**
+ * Model calls allowed in one turn. Some models call tools one per call before
+ * writing (GPT-6 Luna spends a call each on set_phase, update_skill_map and
+ * the rest when it reveals the map), so every tool gets a call and the reply
+ * one more.
+ */
+export const MAX_MODEL_CALLS = TOOL_NAMES.length + 1
+
 export const toolDescriptions: Record<ToolName, string> = {
   set_phase: "Report a phase change. During placement and the final, call with every question, with its number and the total.",
   update_skill_map: "Send the whole skill map whenever the skill says to render it. Ids must stay the same for the whole course.",

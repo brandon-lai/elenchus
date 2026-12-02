@@ -46,7 +46,8 @@ export function checkTurn(turn: Turn, firstOfCourse: boolean): TurnCheck {
   const rest = sentences.filter((s) => !isQuestion(s))
   const teaching: string[] = []
   if (turn.phase === "placement") {
-    const restText = rest.join(" ")
+    // Models often write typographic apostrophes: "You’re right" is a verdict too.
+    const restText = rest.join(" ").replace(/[‘’]/g, "'")
     const verdict = restText.match(VERDICT)
     if (verdict) teaching.push(`verdict: "${verdict[0]}"`)
     const explain = restText.match(EXPLAIN)

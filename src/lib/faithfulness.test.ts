@@ -32,4 +32,9 @@ describe("checkTurn", () => {
     expect(checkTurn(turn(text, "teaching"), false).teaching).toEqual([])
     expect(checkTurn(turn("Got it. Next one: what does a sequential scan read?", "placement"), false).teaching).toEqual([])
   })
+
+  it("reads a verdict written with a typographic apostrophe", () => {
+    const text = "You’re right that it fetches the rows. What would a composite index change?"
+    expect(checkTurn(turn(text, "placement"), false).teaching).toEqual([`verdict: "You're right"`])
+  })
 })
